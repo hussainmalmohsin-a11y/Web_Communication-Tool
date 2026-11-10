@@ -3,6 +3,8 @@ const rateLimit = require('express-rate-limit');
 const passport = require('./passport');
 const { requireAuth } = require('../middleware/requireAuth');
 const users = require('../users/userRepo');
+const { validateSignup } = require('../users/validation');
+const { hashPassword } = require('./passwords');
 const config = require('../config');
 
 const router = express.Router();
@@ -36,6 +38,53 @@ router.post('/login', loginLimiter, (req, res, next) => {
       }
     });
   })(req, res, next);
+});
+
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: config.isTest ? 1000 : 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many sign up attempts from this address. Try again later.' },
+});
+
+router.post('/signup', signupLimiter, async (req, res, next) => {
+  const { errors, values } = validateSignup(req.body);
+  if (errors) {
+    return res.status(400).json({ error: 'Please fix the highlighted fields.', fields: errors });
+  }
+
+  try {
+    const existing = await users.findByEmail(values.email);
+    if (existing) {
+      return res.status(409).json({
+        error: 'An account with this email already exists.',
+        fields: { email: 'This email is already registered. Try logging in.' },
+      });
+    }
+
+    // New accounts are always standard users. Admins are only made by an admin.
+    const user = await users.create({
+      email: values.email,
+      passwordHash: await hashPassword(values.password),
+      fullName: values.fullName,
+      department: values.department,
+    });
+
+    req.login({ id: user.id }, (loginErr) => {
+      if (loginErr) return next(loginErr);
+      return res.status(201).json({ user });
+    });
+  } catch (err) {
+    // Two sign ups with the same email at the same moment: the unique index catches it.
+    if (err.code === '23505') {
+      return res.status(409).json({
+        error: 'An account with this email already exists.',
+        fields: { email: 'This email is already registered. Try logging in.' },
+      });
+    }
+    return next(err);
+  }
 });
 
 router.post('/logout', requireAuth, (req, res, next) => {

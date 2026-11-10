@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 
-export default function LoginPage({ onLogin }) {
+export default function LoginPage({ onLogin, onShowSignup }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -56,6 +56,13 @@ export default function LoginPage({ onLogin }) {
         <button type="submit" disabled={busy || !email || !password}>
           {busy ? 'Signing in...' : 'Sign in'}
         </button>
+
+        <p className="switch">
+          New here?{' '}
+          <button type="button" className="link" onClick={onShowSignup}>
+            Create an account
+          </button>
+        </p>
       </form>
     </main>
   );

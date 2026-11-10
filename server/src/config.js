@@ -20,6 +20,12 @@ module.exports = {
   sessionSecret: required('SESSION_SECRET'),
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
 
+  // Comma separated, e.g. "rmu.edu". Empty means anyone can sign up.
+  allowedEmailDomains: (process.env.ALLOWED_EMAIL_DOMAINS || '')
+    .split(',')
+    .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
+    .filter(Boolean),
+
   // FR-AUTH-03, 04, 05
   passwordMinLength: 10,
   sessionIdleMs: 8 * 60 * 60 * 1000,

@@ -89,9 +89,17 @@ The integration tests need the `facultyhub_test` database. They wipe it on every
 
 One web service plus one Render Postgres database.
 
-- Build command: `npm ci && npm run build && npm run migrate`
-- Start command: `npm start`
-- Environment: `NODE_ENV=production`, `DATABASE_URL` (from the Render database), `SESSION_SECRET`
+- Language: Node
+- Build command: `npm ci --include=dev && npm run build`
+- Start command: `npm run migrate && npm start`
+- Environment:
+  - `NODE_ENV=production`
+  - `NODE_VERSION=22`
+  - `DATABASE_URL` (the Internal Database URL from the Render database)
+  - `SESSION_SECRET` (a long random string)
+  - `ALLOWED_EMAIL_DOMAINS` (optional, limits who can sign up)
+
+`--include=dev` is there because Vite is a dev dependency and `npm ci` skips those when `NODE_ENV` is production. Migrations run on start so they always hit a reachable database. Ones that already ran are skipped.
 
 In production Express serves the built React app, so the site and the API live on the same domain.
 
@@ -101,6 +109,7 @@ Done so far:
 
 - Database schema for users, workspaces, conversations, messages, tasks, and files
 - Login, logout, session check, account lockout after 5 failed attempts
+- Sign up, with an optional email domain lock (`ALLOWED_EMAIL_DOMAINS`)
 - Socket.IO connection that shares the login session
 - Permission rules with unit tests
 - CI running lint, tests, and the client build on every push

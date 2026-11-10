@@ -123,6 +123,40 @@ button.secondary {
   margin: 0 0 1rem;
 }
 
+input.invalid {
+  border-color: var(--danger);
+  margin-bottom: 0.25rem;
+}
+
+.field-error {
+  color: var(--danger);
+  font-size: 0.85rem;
+  margin: 0 0 1rem;
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  margin: -0.75rem 0 1rem;
+}
+
+.switch {
+  margin: 1.25rem 0 0;
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+button.link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* app shell */
 .topbar {
   display: flex;
