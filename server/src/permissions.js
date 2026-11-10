@@ -1,0 +1,61 @@
+// One place for "who can do what" (FR-AUTH-06). REST routes and socket
+// handlers both call these, so the two can never disagree.
+//
+// These are pure functions on purpose: they take the user and the facts
+// we already loaded from the database and return true or false. That
+// makes them easy to unit test without a database.
+
+const isAdmin = (user) => user?.system_role === 'admin';
+
+// membership is the user's workspace_members row, or null if they aren't in it
+function canViewWorkspace(user, membership) {
+  return isAdmin(user) || Boolean(membership);
+}
+
+function canManageWorkspace(user, membership) {
+  return isAdmin(user) || membership?.role === 'owner';
+}
+
+function canPostInWorkspace(user, membership, workspace) {
+  if (workspace?.archived) return false;
+  return Boolean(membership);
+}
+
+// FR-TSK-08: creator, assignee, or a workspace owner
+function canEditTask(user, task, membership) {
+  if (!membership) return false;
+  return (
+    task.created_by === user.id ||
+    task.assignee_id === user.id ||
+    membership.role === 'owner'
+  );
+}
+
+// Deleting is narrower than editing: the assignee can't delete.
+function canDeleteTask(user, task, membership) {
+  if (!membership) return false;
+  return task.created_by === user.id || membership.role === 'owner';
+}
+
+// FR-FIL-04
+function canDeleteFile(user, file, membership) {
+  if (!membership) return false;
+  return file.uploader_id === user.id || membership.role === 'owner';
+}
+
+// FR-MSG-05: only participants can read or send. Admins get no exception
+// here, since messages are private.
+function canUseConversation(user, participant) {
+  return Boolean(participant);
+}
+
+module.exports = {
+  isAdmin,
+  canViewWorkspace,
+  canManageWorkspace,
+  canPostInWorkspace,
+  canEditTask,
+  canDeleteTask,
+  canDeleteFile,
+  canUseConversation,
+};

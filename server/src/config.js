@@ -1,0 +1,29 @@
+require('dotenv').config();
+
+const env = process.env.NODE_ENV || 'development';
+const isTest = env === 'test';
+
+function required(name) {
+  const value = process.env[name];
+  if (!value) {
+    throw new Error(`Missing environment variable ${name}. Copy server/.env.example to server/.env and fill it in.`);
+  }
+  return value;
+}
+
+module.exports = {
+  env,
+  isProduction: env === 'production',
+  isTest,
+  port: Number(process.env.PORT) || 4000,
+  databaseUrl: isTest ? required('TEST_DATABASE_URL') : required('DATABASE_URL'),
+  sessionSecret: required('SESSION_SECRET'),
+  clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
+
+  // FR-AUTH-03, 04, 05
+  passwordMinLength: 10,
+  sessionIdleMs: 8 * 60 * 60 * 1000,
+  maxFailedLogins: 5,
+  lockoutMs: 15 * 60 * 1000,
+  bcryptRounds: isTest ? 4 : 12,
+};

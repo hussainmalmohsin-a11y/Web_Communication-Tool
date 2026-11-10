@@ -1,0 +1,68 @@
+const p = require('../src/permissions');
+
+const alice = { id: 1, system_role: 'standard' };
+const bob = { id: 2, system_role: 'standard' };
+const admin = { id: 9, system_role: 'admin' };
+
+const owner = { role: 'owner' };
+const member = { role: 'member' };
+
+describe('workspace permissions', () => {
+  test('members can view, outsiders cannot', () => {
+    expect(p.canViewWorkspace(alice, member)).toBe(true);
+    expect(p.canViewWorkspace(alice, null)).toBe(false);
+  });
+
+  test('admins can view any workspace', () => {
+    expect(p.canViewWorkspace(admin, null)).toBe(true);
+  });
+
+  test('only owners and admins manage a workspace', () => {
+    expect(p.canManageWorkspace(alice, owner)).toBe(true);
+    expect(p.canManageWorkspace(alice, member)).toBe(false);
+    expect(p.canManageWorkspace(admin, null)).toBe(true);
+  });
+
+  test('nobody posts in an archived workspace', () => {
+    expect(p.canPostInWorkspace(alice, member, { archived: false })).toBe(true);
+    expect(p.canPostInWorkspace(alice, owner, { archived: true })).toBe(false);
+  });
+});
+
+describe('task permissions', () => {
+  const task = { created_by: alice.id, assignee_id: bob.id };
+
+  test('creator, assignee and owner can edit', () => {
+    expect(p.canEditTask(alice, task, member)).toBe(true);
+    expect(p.canEditTask(bob, task, member)).toBe(true);
+    expect(p.canEditTask({ id: 3 }, task, owner)).toBe(true);
+  });
+
+  test('a regular member who is not involved cannot edit', () => {
+    expect(p.canEditTask({ id: 3 }, task, member)).toBe(false);
+  });
+
+  test('assignee can edit but not delete', () => {
+    expect(p.canDeleteTask(bob, task, member)).toBe(false);
+    expect(p.canDeleteTask(alice, task, member)).toBe(true);
+  });
+
+  test('someone removed from the workspace loses access', () => {
+    expect(p.canEditTask(alice, task, null)).toBe(false);
+    expect(p.canDeleteTask(alice, task, null)).toBe(false);
+  });
+});
+
+describe('file and conversation permissions', () => {
+  test('uploader or owner can delete a file', () => {
+    const file = { uploader_id: bob.id };
+    expect(p.canDeleteFile(bob, file, member)).toBe(true);
+    expect(p.canDeleteFile(alice, file, member)).toBe(false);
+    expect(p.canDeleteFile(alice, file, owner)).toBe(true);
+  });
+
+  test('only participants use a conversation, admins included', () => {
+    expect(p.canUseConversation(alice, { user_id: alice.id })).toBe(true);
+    expect(p.canUseConversation(admin, null)).toBe(false);
+  });
+});

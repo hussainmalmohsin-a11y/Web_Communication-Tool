@@ -1,2 +1,114 @@
-# Web_Communication-Tool
-ENGR 4900
+# Web Communications Tool
+
+A web app for faculty to message each other, share files, and track tasks in one place, instead of across email threads and shared drives.
+
+Built for my ENGR 4900 practicum at Robert Morris University, supervised by Dr. Nader Kesserwan. The requirements and design are in the SRS document submitted for the course.
+
+## Stack
+
+| Part | Tech |
+| --- | --- |
+| Front end | React (Vite) |
+| Back end | Node.js, Express |
+| Real time | Socket.IO |
+| Database | PostgreSQL |
+| Auth | Passport (email and password), bcrypt, sessions stored in Postgres |
+| Tests | Jest, Supertest |
+| CI | GitHub Actions |
+| Hosting | Render |
+
+## Project layout
+
+```
+client/            React app
+server/
+  src/
+    app.js         Express setup (security headers, sessions, routes)
+    index.js       starts the HTTP server and Socket.IO
+    config.js      reads environment variables
+    permissions.js who is allowed to do what
+    auth/          login, logout, session
+    db/            connection pool, migrations, seed data
+    realtime/      Socket.IO setup
+    users/         user queries
+  tests/
+```
+
+## Running it locally
+
+You need Node 20 or newer and PostgreSQL 16.
+
+1. Install packages from the repo root:
+
+   ```
+   npm install
+   ```
+
+2. Start Postgres. With Docker:
+
+   ```
+   docker compose up -d
+   ```
+
+   This also creates the `facultyhub_test` database the tests use. Without Docker, install PostgreSQL and create two databases, `facultyhub` and `facultyhub_test`.
+
+3. Copy the env file and fill it in:
+
+   ```
+   cp server/.env.example server/.env
+   ```
+
+4. Create the tables and load demo data:
+
+   ```
+   npm run migrate
+   npm run seed
+   ```
+
+   The seed creates `admin@example.edu` and three other demo users. Their password is whatever you set as `SEED_ADMIN_PASSWORD`. All of this data is made up.
+
+5. Run the server and the client in two terminals:
+
+   ```
+   npm run dev:server
+   npm run dev:client
+   ```
+
+   Open http://localhost:5173.
+
+## Tests
+
+```
+npm test
+npm run lint
+```
+
+The integration tests need the `facultyhub_test` database. They wipe it on every run, so don't point `TEST_DATABASE_URL` at anything you care about.
+
+## Deploying to Render
+
+One web service plus one Render Postgres database.
+
+- Build command: `npm ci && npm run build && npm run migrate`
+- Start command: `npm start`
+- Environment: `NODE_ENV=production`, `DATABASE_URL` (from the Render database), `SESSION_SECRET`
+
+In production Express serves the built React app, so the site and the API live on the same domain.
+
+## Status
+
+Done so far:
+
+- Database schema for users, workspaces, conversations, messages, tasks, and files
+- Login, logout, session check, account lockout after 5 failed attempts
+- Socket.IO connection that shares the login session
+- Permission rules with unit tests
+- CI running lint, tests, and the client build on every push
+
+Next up:
+
+- Workspaces and members
+- Messaging
+- Task board
+- File uploads
+- Admin screens and CSV user import

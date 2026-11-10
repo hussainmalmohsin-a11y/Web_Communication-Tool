@@ -1,0 +1,44 @@
+const db = require('../db/pool');
+
+// Columns that are safe to send to the browser. Never include password_hash here.
+const PUBLIC_COLUMNS = 'id, email, full_name, department, system_role, status, created_at';
+
+async function findByEmail(email) {
+  const { rows } = await db.query('SELECT * FROM users WHERE lower(email) = lower($1)', [email]);
+  return rows[0] || null;
+}
+
+async function findById(id) {
+  const { rows } = await db.query(`SELECT ${PUBLIC_COLUMNS} FROM users WHERE id = $1`, [id]);
+  return rows[0] || null;
+}
+
+async function create({ email, passwordHash, fullName, department = null, systemRole = 'standard' }) {
+  const { rows } = await db.query(
+    `INSERT INTO users (email, password_hash, full_name, department, system_role)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING ${PUBLIC_COLUMNS}`,
+    [email.trim(), passwordHash, fullName, department, systemRole],
+  );
+  return rows[0];
+}
+
+async function recordFailedLogin(id, maxFailed, lockoutMs) {
+  // Bump the counter, and lock the account once it reaches the limit.
+  await db.query(
+    `UPDATE users
+        SET failed_logins = failed_logins + 1,
+            locked_until = CASE
+              WHEN failed_logins + 1 >= $2 THEN now() + ($3 || ' milliseconds')::interval
+              ELSE locked_until
+            END
+      WHERE id = $1`,
+    [id, maxFailed, String(lockoutMs)],
+  );
+}
+
+async function resetFailedLogins(id) {
+  await db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1', [id]);
+}
+
+module.exports = { findByEmail, findById, create, recordFailedLogin, resetFailedLogins };
