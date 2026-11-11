@@ -1,4 +1,5 @@
-// Placeholder until the dashboard (workspaces, tasks, messages) is built.
+import Workspaces from '../components/Workspaces.jsx';
+
 export default function HomePage({ user, onLogout }) {
   return (
     <div className="shell">
@@ -18,7 +19,7 @@ export default function HomePage({ user, onLogout }) {
           Signed in as {user.email}
           {user.system_role === 'admin' ? ' (admin)' : ''}.
         </p>
-        <p>Workspaces, messages, and tasks will show up here.</p>
+        <Workspaces />
       </main>
     </div>
   );

@@ -9,6 +9,7 @@ const config = require('./config');
 const { pool } = require('./db/pool');
 const passport = require('./auth/passport');
 const authRoutes = require('./auth/routes');
+const workspaceRoutes = require('./workspaces/routes');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 // Built separately so Socket.IO can reuse the exact same session middleware.
@@ -41,6 +42,7 @@ function createApp() {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
+  app.use('/api/workspaces', workspaceRoutes);
   app.use('/api', notFound);
 
   // In production one Render service serves both the API and the built React app.
