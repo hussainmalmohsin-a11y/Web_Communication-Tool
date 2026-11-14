@@ -41,4 +41,24 @@ async function resetFailedLogins(id) {
   await db.query('UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = $1', [id]);
 }
 
-module.exports = { findByEmail, findById, create, recordFailedLogin, resetFailedLogins };
+// In LIKE patterns % and _ are wildcards. Escape them so a search for
+// "a_b" looks for that exact text instead of "a, any character, b".
+function escapeLike(text) {
+  return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
+
+// FR-USR-05: directory search. Matches name or email anywhere, active users only.
+async function search(text, limit = 20) {
+  const pattern = `%${escapeLike(text)}%`;
+  const { rows } = await db.query(
+    `SELECT id, email, full_name, department
+       FROM users
+      WHERE status = 'active' AND (full_name ILIKE $1 OR email ILIKE $1)
+      ORDER BY lower(full_name)
+      LIMIT $2`,
+    [pattern, limit],
+  );
+  return rows;
+}
+
+module.exports = { findByEmail, findById, create, recordFailedLogin, resetFailedLogins, search };

@@ -16,6 +16,13 @@ function canManageWorkspace(user, membership) {
   return isAdmin(user) || membership?.role === 'owner';
 }
 
+// FR-WS-02 and FR-WS-04: owners (and admins) add and remove members,
+// but an archived workspace is read-only, so nobody changes it.
+function canManageMembers(user, membership, workspace) {
+  if (workspace?.archived) return false;
+  return canManageWorkspace(user, membership);
+}
+
 function canPostInWorkspace(user, membership, workspace) {
   if (workspace?.archived) return false;
   return Boolean(membership);
@@ -53,6 +60,7 @@ module.exports = {
   isAdmin,
   canViewWorkspace,
   canManageWorkspace,
+  canManageMembers,
   canPostInWorkspace,
   canEditTask,
   canDeleteTask,

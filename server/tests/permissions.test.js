@@ -29,6 +29,22 @@ describe('workspace permissions', () => {
   });
 });
 
+describe('member management', () => {
+  test('owners and admins manage members of an active workspace', () => {
+    const active = { archived: false };
+    expect(p.canManageMembers(alice, owner, active)).toBe(true);
+    expect(p.canManageMembers(admin, null, active)).toBe(true);
+    expect(p.canManageMembers(alice, member, active)).toBe(false);
+    expect(p.canManageMembers(alice, null, active)).toBe(false);
+  });
+
+  test('nobody changes members of an archived workspace', () => {
+    const archived = { archived: true };
+    expect(p.canManageMembers(alice, owner, archived)).toBe(false);
+    expect(p.canManageMembers(admin, null, archived)).toBe(false);
+  });
+});
+
 describe('task permissions', () => {
   const task = { created_by: alice.id, assignee_id: bob.id };
 

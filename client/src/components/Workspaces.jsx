@@ -3,7 +3,7 @@ import { api } from '../api.js';
 
 const EMPTY = { name: '', type: 'committee', description: '' };
 
-export default function Workspaces() {
+export default function Workspaces({ onOpen }) {
   const [list, setList] = useState(null); // null = still loading
   const [loadError, setLoadError] = useState('');
   const [showForm, setShowForm] = useState(false);
@@ -109,19 +109,22 @@ export default function Workspaces() {
       ) : (
         <ul className="ws-list">
           {list.map((w) => (
-            <li key={w.id} className="ws-item">
-              <div>
-                <strong>{w.name}</strong>
-                {w.description && <p className="muted">{w.description}</p>}
-              </div>
-              <div className="ws-meta">
-                <span className="tag">{w.type}</span>
-                {w.role === 'owner' && <span className="tag">owner</span>}
-                {w.archived && <span className="tag">archived</span>}
-                <span className="muted">
-                  {w.member_count} {w.member_count === 1 ? 'member' : 'members'}
-                </span>
-              </div>
+            <li key={w.id}>
+              {/* A real button, so it works with the keyboard and screen readers. */}
+              <button type="button" className="ws-item" onClick={() => onOpen(w.id)}>
+                <div>
+                  <strong>{w.name}</strong>
+                  {w.description && <p className="muted">{w.description}</p>}
+                </div>
+                <div className="ws-meta">
+                  <span className="tag">{w.type}</span>
+                  {w.role === 'owner' && <span className="tag">owner</span>}
+                  {w.archived && <span className="tag">archived</span>}
+                  <span className="muted">
+                    {w.member_count} {w.member_count === 1 ? 'member' : 'members'}
+                  </span>
+                </div>
+              </button>
             </li>
           ))}
         </ul>

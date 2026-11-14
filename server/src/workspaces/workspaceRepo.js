@@ -78,9 +78,13 @@ async function getMembership(workspaceId, userId) {
   return rows[0] || null;
 }
 
+// Same columns for the member list and for a single new member, so the
+// page can drop a new row in without reloading.
+const MEMBER_COLUMNS = 'u.id, u.full_name, u.email, u.department, m.role, m.joined_at';
+
 async function listMembers(workspaceId) {
   const { rows } = await query(
-    `SELECT u.id, u.full_name, u.email, u.department, m.role, m.joined_at
+    `SELECT ${MEMBER_COLUMNS}
        FROM workspace_members m
        JOIN users u ON u.id = m.user_id
       WHERE m.workspace_id = $1
@@ -90,4 +94,102 @@ async function listMembers(workspaceId) {
   return rows;
 }
 
-module.exports = { create, listForUser, findById, getMembership, listMembers };
+// FR-WS-02: add someone as a regular member. They also join the workspace
+// chat channel, otherwise they'd be in the workspace but locked out of its chat.
+// If they're already a member, the primary key throws error 23505 and the
+// route turns that into a 409.
+async function addMember(workspaceId, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    await client.query(
+      `INSERT INTO workspace_members (workspace_id, user_id, role) VALUES ($1, $2, 'member')`,
+      [workspaceId, userId],
+    );
+    await client.query(
+      `INSERT INTO conversation_members (conversation_id, user_id)
+       SELECT id, $2 FROM conversations WHERE type = 'workspace' AND workspace_id = $1
+       ON CONFLICT DO NOTHING`,
+      [workspaceId, userId],
+    );
+
+    const { rows } = await client.query(
+      `SELECT ${MEMBER_COLUMNS}
+         FROM workspace_members m
+         JOIN users u ON u.id = m.user_id
+        WHERE m.workspace_id = $1 AND m.user_id = $2`,
+      [workspaceId, userId],
+    );
+
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// FR-WS-02 and FR-WS-06: remove a member, but never the last owner.
+// Returns 'removed', 'not_member', or 'last_owner' so the route can pick
+// the right response.
+//
+// FOR UPDATE locks this workspace's member rows until we commit. Without
+// it, two owners removing each other at the same moment could both pass
+// the "is there another owner?" check and leave the workspace with none.
+async function removeMember(workspaceId, userId) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      'SELECT user_id, role FROM workspace_members WHERE workspace_id = $1 FOR UPDATE',
+      [workspaceId],
+    );
+    const target = rows.find((r) => r.user_id === userId);
+    if (!target) {
+      await client.query('ROLLBACK');
+      return 'not_member';
+    }
+
+    const owners = rows.filter((r) => r.role === 'owner').length;
+    if (target.role === 'owner' && owners === 1) {
+      await client.query('ROLLBACK');
+      return 'last_owner';
+    }
+
+    await client.query('DELETE FROM workspace_members WHERE workspace_id = $1 AND user_id = $2', [
+      workspaceId,
+      userId,
+    ]);
+    // Take them out of the workspace chat too. Their old messages stay.
+    await client.query(
+      `DELETE FROM conversation_members
+        WHERE user_id = $2
+          AND conversation_id IN (
+            SELECT id FROM conversations WHERE type = 'workspace' AND workspace_id = $1
+          )`,
+      [workspaceId, userId],
+    );
+
+    await client.query('COMMIT');
+    return 'removed';
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+module.exports = {
+  create,
+  listForUser,
+  findById,
+  getMembership,
+  listMembers,
+  addMember,
+  removeMember,
+};

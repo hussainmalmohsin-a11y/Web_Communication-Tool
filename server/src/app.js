@@ -9,6 +9,7 @@ const config = require('./config');
 const { pool } = require('./db/pool');
 const passport = require('./auth/passport');
 const authRoutes = require('./auth/routes');
+const userRoutes = require('./users/routes');
 const workspaceRoutes = require('./workspaces/routes');
 const { notFound, errorHandler } = require('./middleware/errors');
 
@@ -42,6 +43,7 @@ function createApp() {
 
   app.get('/api/health', (req, res) => res.json({ ok: true }));
   app.use('/api/auth', authRoutes);
+  app.use('/api/users', userRoutes);
   app.use('/api/workspaces', workspaceRoutes);
   app.use('/api', notFound);
 

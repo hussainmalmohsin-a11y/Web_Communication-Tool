@@ -21,6 +21,9 @@ Built for my ENGR 4900 practicum at Robert Morris University, supervised by Dr. 
 
 ```
 client/            React app
+  src/
+    pages/         full screens (login, sign up, home, workspace)
+    components/    pieces used inside pages (workspace list, members tab)
 server/
   src/
     app.js         Express setup (security headers, sessions, routes)
@@ -30,7 +33,8 @@ server/
     auth/          login, logout, session
     db/            connection pool, migrations, seed data
     realtime/      Socket.IO setup
-    users/         user queries
+    users/         user queries and the directory search
+    workspaces/    workspaces and their members
   tests/
 ```
 
@@ -85,6 +89,25 @@ npm run lint
 
 The integration tests need the `facultyhub_test` database. They wipe it on every run, so don't point `TEST_DATABASE_URL` at anything you care about.
 
+## API so far
+
+All routes are under `/api` and need a login unless noted.
+
+| Method and path | What it does | Who can use it |
+| --- | --- | --- |
+| POST /auth/signup | Create an account | Anyone |
+| POST /auth/login | Log in | Anyone |
+| POST /auth/logout | Log out | Logged in |
+| GET /auth/me | Current user | Logged in |
+| GET /users?q= | Search the directory by name or email | Logged in |
+| GET /workspaces | My workspaces (admins see all) | Logged in |
+| POST /workspaces | Create a workspace | Logged in |
+| GET /workspaces/:id | Workspace details and members | Member or admin |
+| POST /workspaces/:id/members | Add a member (`{ "userId": 5 }`) | Owner or admin |
+| DELETE /workspaces/:id/members/:userId | Remove a member | Owner or admin |
+
+People outside a workspace get 404 instead of 403, so they can't tell which workspaces exist. Archived workspaces are read-only, and the last owner of a workspace can't be removed.
+
 ## Deploying to Render
 
 One web service plus one Render Postgres database.
@@ -113,10 +136,12 @@ Done so far:
 - Socket.IO connection that shares the login session
 - Permission rules with unit tests
 - CI running lint, tests, and the client build on every push
+- Workspaces: create, list, and open one
+- Workspace page with Chat, Board, Files, and Members tabs (Members works, the rest are placeholders)
+- Members: view the list, search the directory and add people, remove people. New members also join the workspace chat channel
 
 Next up:
 
-- Workspaces and members
 - Messaging
 - Task board
 - File uploads
