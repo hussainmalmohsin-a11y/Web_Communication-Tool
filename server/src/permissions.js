@@ -69,6 +69,13 @@ function canUseConversation(user, participant) {
   return Boolean(participant);
 }
 
+// Sending is reading plus one more rule: the chat of an archived
+// workspace is read-only, like the rest of that workspace (FR-WS-04).
+function canSendMessage(user, participant, conversation) {
+  if (conversation?.workspace_archived) return false;
+  return canUseConversation(user, participant);
+}
+
 module.exports = {
   isAdmin,
   canViewWorkspace,
@@ -81,4 +88,5 @@ module.exports = {
   canDeleteTask,
   canDeleteFile,
   canUseConversation,
+  canSendMessage,
 };

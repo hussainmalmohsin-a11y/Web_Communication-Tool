@@ -32,4 +32,11 @@ module.exports = {
   maxFailedLogins: 5,
   lockoutMs: 15 * 60 * 1000,
   bcryptRounds: isTest ? 4 : 12,
+
+  // FR-MSG-02. The SRS says 25 until the supervisor confirms a number.
+  maxGroupSize: 25,
+  // Not set by the SRS. Long notes belong in a file (FR-FIL-01).
+  maxMessageLength: 4000,
+  // FR-MSG-04
+  messagePageSize: 50,
 };

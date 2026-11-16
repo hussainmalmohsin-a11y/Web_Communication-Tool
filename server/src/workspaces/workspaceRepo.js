@@ -34,7 +34,7 @@ async function create({ name, type, description, userId }) {
     );
 
     await client.query('COMMIT');
-    return { ...workspace, role: 'owner', member_count: 1 };
+    return { ...workspace, channel_id: conv[0].id, role: 'owner', member_count: 1 };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -61,10 +61,15 @@ async function listForUser(user) {
   return rows;
 }
 
+// channel_id is the workspace chat (FR-WS-05). The Chat tab opens it,
+// and the routes use it to move people in and out of its socket room.
 async function findById(id) {
   const { rows } = await query(
-    `SELECT id, name, type, description, archived, created_by, created_at
-       FROM workspaces WHERE id = $1`,
+    `SELECT w.id, w.name, w.type, w.description, w.archived, w.created_by, w.created_at,
+            c.id AS channel_id
+       FROM workspaces w
+       LEFT JOIN conversations c ON c.workspace_id = w.id AND c.type = 'workspace'
+      WHERE w.id = $1`,
     [id],
   );
   return rows[0] || null;

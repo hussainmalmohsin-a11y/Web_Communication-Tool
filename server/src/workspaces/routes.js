@@ -7,6 +7,8 @@ const {
   canEditWorkspace,
   canArchiveWorkspace,
 } = require('../permissions');
+const { parseId } = require('../utils/parseId');
+const { joinRooms, leaveRooms } = require('../realtime/rooms');
 const workspaces = require('./workspaceRepo');
 const users = require('../users/userRepo');
 
@@ -70,12 +72,6 @@ function validateChanges(body) {
   return { errors: Object.keys(errors).length ? errors : null, changes };
 }
 
-// Turns "12" into 12. Anything that isn't a positive whole number gives null.
-function parseId(value) {
-  const id = Number(value);
-  return Number.isInteger(id) && id > 0 ? id : null;
-}
-
 // Loads the workspace and the caller's membership for any /:id route.
 // Returns null when the caller shouldn't know the workspace exists.
 // Outsiders get 404, not 403, so they can't find out which workspaces exist.
@@ -131,6 +127,10 @@ router.post('/', async (req, res, next) => {
 
   try {
     const workspace = await workspaces.create({ ...values, userId: req.user.id });
+    joinRooms(req.app.get('io'), [req.user.id], [
+      `workspace:${workspace.id}`,
+      `conversation:${workspace.channel_id}`,
+    ]);
     return res.status(201).json({ workspace });
   } catch (err) {
     // the unique index on lower(name)
@@ -225,6 +225,8 @@ router.post('/:id/members', async (req, res, next) => {
     }
 
     const member = await workspaces.addMember(workspace.id, userId);
+    // Join first, so the new member's open tabs start getting the chat right away.
+    joinRooms(req.app.get('io'), [userId], [`workspace:${workspace.id}`, `conversation:${workspace.channel_id}`]);
     announce(req, 'member:added', workspace.id, userId, { member });
     return res.status(201).json({ member });
   } catch (err) {
@@ -260,7 +262,10 @@ router.delete('/:id/members/:userId', async (req, res, next) => {
       });
     }
 
+    // Tell them first, then take their sockets out of the rooms so they
+    // stop getting this workspace's messages and updates.
     announce(req, 'member:removed', workspace.id, userId, { userId });
+    leaveRooms(req.app.get('io'), [userId], [`workspace:${workspace.id}`, `conversation:${workspace.channel_id}`]);
     return res.status(204).end();
   } catch (err) {
     return next(err);

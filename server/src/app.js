@@ -11,6 +11,7 @@ const passport = require('./auth/passport');
 const authRoutes = require('./auth/routes');
 const userRoutes = require('./users/routes');
 const workspaceRoutes = require('./workspaces/routes');
+const conversationRoutes = require('./conversations/routes');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 // Built separately so Socket.IO can reuse the exact same session middleware.
@@ -45,6 +46,7 @@ function createApp() {
   app.use('/api/auth', authRoutes);
   app.use('/api/users', userRoutes);
   app.use('/api/workspaces', workspaceRoutes);
+  app.use('/api/conversations', conversationRoutes);
   app.use('/api', notFound);
 
   // In production one Render service serves both the API and the built React app.

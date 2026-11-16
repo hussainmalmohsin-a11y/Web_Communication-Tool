@@ -89,3 +89,160 @@ test('a member hears member:updated in their own room when promoted', async () =
   expect(payload.member).toMatchObject({ id: member.user.id, role: 'owner' });
   socket.close();
 });
+
+// ---- messaging ----
+
+// Connects a socket for someone who already logged in and waits until it's ready.
+async function online(person) {
+  const socket = connectWith(person.cookie);
+  await new Promise((resolve, reject) => {
+    socket.on('connect', resolve);
+    socket.on('connect_error', reject);
+  });
+  return socket;
+}
+
+// Resolves with the next event's payload, or fails if it doesn't come in time.
+// 1 second matches NFR-PERF-02 and AC-04.
+function nextEvent(socket, event, ms = 1000) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`no ${event} within ${ms} ms`)), ms);
+    socket.once(event, (payload) => {
+      clearTimeout(timer);
+      resolve(payload);
+    });
+  });
+}
+
+// Resolves true if the event does NOT arrive in the window. Used to prove
+// someone is left out. A short wait is enough, since delivery is local.
+function silence(socket, event, ms = 300) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(true), ms);
+    socket.once(event, () => {
+      clearTimeout(timer);
+      resolve(false);
+    });
+  });
+}
+
+// emitWithAck sends an event and waits for the server's reply.
+const send = (socket, conversationId, body) =>
+  socket.emitWithAck('message:send', { conversationId, body });
+
+async function threeOnline() {
+  const ana = await loginOnServer({ email: 'ana@example.edu', fullName: 'Ana Lopez' });
+  const ben = await loginOnServer({ email: 'ben@example.edu', fullName: 'Ben Kim' });
+  const cal = await loginOnServer({ email: 'cal@example.edu', fullName: 'Cal Reyes' });
+  return { ana, ben, cal };
+}
+
+test('a message reaches the other person within 1 second, and outsiders hear nothing (AC-04)', async () => {
+  const { ana, ben, cal } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+  const id = conv.body.conversation.id;
+
+  const [anaSocket, benSocket, calSocket] = await Promise.all([online(ana), online(ben), online(cal)]);
+  const benHears = nextEvent(benSocket, 'message:new');
+  const calHears = silence(calSocket, 'message:new');
+
+  const reply = await send(anaSocket, id, 'Are you free at 3?');
+  expect(reply.message.body).toBe('Are you free at 3?');
+
+  const received = await benHears;
+  expect(received).toMatchObject({ id: reply.message.id, sender_name: 'Ana Lopez' });
+  expect(await calHears).toBe(true);
+
+  // Stored before it was broadcast, so it's in history too.
+  const history = await ben.agent.get(`/api/conversations/${id}/messages`);
+  expect(history.body.messages[0].id).toBe(reply.message.id);
+
+  [anaSocket, benSocket, calSocket].forEach((s) => s.close());
+});
+
+test('a brand new conversation reaches people who are already online', async () => {
+  const { ana, ben } = await threeOnline();
+  const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);
+
+  // The conversation is created after both sockets connected.
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+  const benHears = nextEvent(benSocket, 'message:new');
+  await send(anaSocket, conv.body.conversation.id, 'first message');
+
+  expect((await benHears).body).toBe('first message');
+  [anaSocket, benSocket].forEach((s) => s.close());
+});
+
+test('message:send to a conversation you are not in gets 404', async () => {
+  const { ana, ben, cal } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+
+  const calSocket = await online(cal);
+  const reply = await send(calSocket, conv.body.conversation.id, 'let me in');
+  expect(reply.status).toBe(404);
+  calSocket.close();
+});
+
+test('message:send rejects an empty message with a clear error', async () => {
+  const { ana, ben } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+
+  const anaSocket = await online(ana);
+  const reply = await send(anaSocket, conv.body.conversation.id, '   ');
+  expect(reply.status).toBe(400);
+  expect(reply.fields.body).toBeDefined();
+  anaSocket.close();
+});
+
+test('conversation:read clears the unread count', async () => {
+  const { ana, ben } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+  const id = conv.body.conversation.id;
+  await ana.agent.post(`/api/conversations/${id}/messages`).send({ body: 'ping' });
+
+  const benSocket = await online(ben);
+  const before = await ben.agent.get('/api/conversations');
+  const reply = await benSocket.emitWithAck('conversation:read', { conversationId: id });
+  const after = await ben.agent.get('/api/conversations');
+
+  expect(before.body.conversations[0].unread_count).toBe(1);
+  expect(reply.ok).toBe(true);
+  expect(after.body.conversations[0].unread_count).toBe(0);
+  benSocket.close();
+});
+
+test('typing:start reaches the others but not the typist', async () => {
+  const { ana, ben } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+  const id = conv.body.conversation.id;
+
+  const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);
+  const benHears = nextEvent(benSocket, 'typing:start');
+  const anaHears = silence(anaSocket, 'typing:start');
+  anaSocket.emit('typing:start', { conversationId: id });
+
+  expect(await benHears).toEqual({ conversationId: id, userId: ana.user.id });
+  expect(await anaHears).toBe(true);
+  [anaSocket, benSocket].forEach((s) => s.close());
+});
+
+test('workspace chat follows membership while people are online', async () => {
+  const { ana, ben } = await threeOnline();
+  const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);
+  const ws = await ana.agent.post('/api/workspaces').send({ name: 'Faculty Senate', type: 'committee' });
+  const { id: wsId, channel_id: channel } = ws.body.workspace;
+
+  // Added while online: Ben starts getting the channel without reconnecting.
+  await ana.agent.post(`/api/workspaces/${wsId}/members`).send({ userId: ben.user.id });
+  const benHears = nextEvent(benSocket, 'message:new');
+  await send(anaSocket, channel, 'Welcome, Ben');
+  expect((await benHears).body).toBe('Welcome, Ben');
+
+  // Removed while online: Ben stops getting it right away.
+  await ana.agent.delete(`/api/workspaces/${wsId}/members/${ben.user.id}`);
+  const benLeftOut = silence(benSocket, 'message:new');
+  await send(anaSocket, channel, 'Ben is gone');
+  expect(await benLeftOut).toBe(true);
+
+  [anaSocket, benSocket].forEach((s) => s.close());
+});

@@ -104,4 +104,11 @@ describe('file and conversation permissions', () => {
     expect(p.canUseConversation(alice, { user_id: alice.id })).toBe(true);
     expect(p.canUseConversation(admin, null)).toBe(false);
   });
+
+  test('participants send, except in an archived workspace chat', () => {
+    const me = { user_id: alice.id };
+    expect(p.canSendMessage(alice, me, { workspace_archived: false })).toBe(true);
+    expect(p.canSendMessage(alice, me, { workspace_archived: true })).toBe(false);
+    expect(p.canSendMessage(alice, null, { workspace_archived: false })).toBe(false);
+  });
 });

@@ -61,4 +61,22 @@ async function search(text, limit = 20) {
   return rows;
 }
 
-module.exports = { findByEmail, findById, create, recordFailedLogin, resetFailedLogins, search };
+// Of the ids given, returns the ones that belong to active users.
+// Used to check a whole group in one query instead of one per person.
+async function findActiveIds(ids) {
+  const { rows } = await db.query(
+    "SELECT id FROM users WHERE id = ANY($1::int[]) AND status = 'active'",
+    [ids],
+  );
+  return rows.map((r) => r.id);
+}
+
+module.exports = {
+  findByEmail,
+  findById,
+  create,
+  recordFailedLogin,
+  resetFailedLogins,
+  search,
+  findActiveIds,
+};
