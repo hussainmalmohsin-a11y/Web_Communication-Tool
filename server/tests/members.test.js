@@ -196,3 +196,100 @@ describe('DELETE /api/workspaces/:id/members/:userId', () => {
     expect(junk.status).toBe(404);
   });
 });
+
+describe('PATCH /api/workspaces/:id/members/:userId', () => {
+  async function withMember() {
+    const ctx = await setup();
+    await ctx.owner.agent.post(`/api/workspaces/${ctx.wsId}/members`).send({ userId: ctx.other.user.id });
+    return ctx;
+  }
+
+  test('the owner promotes a member to owner', async () => {
+    const { owner, other, wsId } = await withMember();
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}/members/${other.user.id}`)
+      .send({ role: 'owner' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.member).toMatchObject({ id: other.user.id, role: 'owner' });
+  });
+
+  test('ownership can be handed over: promote, then step down', async () => {
+    const { owner, other, wsId } = await withMember();
+    await owner.agent.patch(`/api/workspaces/${wsId}/members/${other.user.id}`).send({ role: 'owner' });
+    const stepDown = await owner.agent
+      .patch(`/api/workspaces/${wsId}/members/${owner.user.id}`)
+      .send({ role: 'member' });
+
+    expect(stepDown.status).toBe(200);
+    expect(stepDown.body.member.role).toBe('member');
+
+    // The old owner is now a regular member and can't manage anymore.
+    const third = await makeUser({ email: 'riley@example.edu' });
+    const add = await owner.agent.post(`/api/workspaces/${wsId}/members`).send({ userId: third.id });
+    expect(add.status).toBe(403);
+  });
+
+  test('the last owner cannot step down (FR-WS-06)', async () => {
+    const { owner, wsId } = await withMember();
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}/members/${owner.user.id}`)
+      .send({ role: 'member' });
+    expect(res.status).toBe(409);
+  });
+
+  test('two owners demoting each other at once still leaves one owner', async () => {
+    const { owner, other, wsId } = await withMember();
+    await owner.agent.patch(`/api/workspaces/${wsId}/members/${other.user.id}`).send({ role: 'owner' });
+
+    const results = await Promise.all([
+      owner.agent.patch(`/api/workspaces/${wsId}/members/${other.user.id}`).send({ role: 'member' }),
+      other.agent.patch(`/api/workspaces/${wsId}/members/${owner.user.id}`).send({ role: 'member' }),
+    ]);
+    const { rows } = await pool.query(
+      "SELECT count(*)::int AS n FROM workspace_members WHERE workspace_id = $1 AND role = 'owner'",
+      [wsId],
+    );
+
+    // One wins. The other gets 403 (the caller was already demoted before
+    // the permission check) or 409 (they'd remove the last owner).
+    const statuses = results.map((r) => r.status).sort();
+    expect(rows[0].n).toBe(1);
+    expect(statuses[0]).toBe(200);
+    expect([403, 409]).toContain(statuses[1]);
+  });
+
+  test('a regular member cannot change roles', async () => {
+    const { other, wsId } = await withMember();
+    const res = await other.agent
+      .patch(`/api/workspaces/${wsId}/members/${other.user.id}`)
+      .send({ role: 'owner' });
+    expect(res.status).toBe(403);
+  });
+
+  test('roles cannot change in an archived workspace', async () => {
+    const { owner, other, wsId } = await withMember();
+    await pool.query('UPDATE workspaces SET archived = true WHERE id = $1', [wsId]);
+
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}/members/${other.user.id}`)
+      .send({ role: 'owner' });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/archived/);
+  });
+
+  test('rejects a role that is not owner or member', async () => {
+    const { owner, other, wsId } = await withMember();
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}/members/${other.user.id}`)
+      .send({ role: 'admin' });
+    expect(res.status).toBe(400);
+    expect(res.body.fields.role).toBeDefined();
+  });
+
+  test('changing the role of someone who is not a member gives 404', async () => {
+    const { owner, wsId } = await setup();
+    const res = await owner.agent.patch(`/api/workspaces/${wsId}/members/9999`).send({ role: 'owner' });
+    expect(res.status).toBe(404);
+  });
+});

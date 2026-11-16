@@ -111,3 +111,122 @@ describe('GET /api/workspaces/:id', () => {
     expect(junk.status).toBe(404);
   });
 });
+
+describe('PATCH /api/workspaces/:id', () => {
+  // An owner with a workspace, plus a second user added as a regular member.
+  async function setup() {
+    const owner = await loggedIn({ email: 'owner@example.edu' });
+    const member = await loggedIn({ email: 'member@example.edu' });
+    const created = await owner.agent.post('/api/workspaces').send(committee);
+    const wsId = created.body.workspace.id;
+    await owner.agent.post(`/api/workspaces/${wsId}/members`).send({ userId: member.user.id });
+    return { owner, member, wsId };
+  }
+
+  test('the owner renames the workspace and edits the description', async () => {
+    const { owner, wsId } = await setup();
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}`)
+      .send({ name: '  Graduate Curriculum  ', description: 'New courses only' });
+
+    expect(res.status).toBe(200);
+    expect(res.body.workspace).toMatchObject({
+      name: 'Graduate Curriculum',
+      description: 'New courses only',
+      type: 'committee',
+      role: 'owner',
+    });
+  });
+
+  test('renaming also renames the workspace chat channel', async () => {
+    const { owner, wsId } = await setup();
+    await owner.agent.patch(`/api/workspaces/${wsId}`).send({ name: 'Graduate Curriculum' });
+
+    const { rows } = await pool.query(
+      "SELECT title FROM conversations WHERE type = 'workspace' AND workspace_id = $1",
+      [wsId],
+    );
+    expect(rows[0].title).toBe('Graduate Curriculum');
+  });
+
+  test('an empty description is stored as null', async () => {
+    const { owner, wsId } = await setup();
+    const res = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ description: '   ' });
+    expect(res.status).toBe(200);
+    expect(res.body.workspace.description).toBeNull();
+  });
+
+  test('the owner archives and then unarchives', async () => {
+    const { owner, wsId } = await setup();
+
+    const archived = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ archived: true });
+    expect(archived.status).toBe(200);
+    expect(archived.body.workspace.archived).toBe(true);
+
+    const restored = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ archived: false });
+    expect(restored.status).toBe(200);
+    expect(restored.body.workspace.archived).toBe(false);
+  });
+
+  test('an archived workspace cannot be renamed until it is unarchived', async () => {
+    const { owner, wsId } = await setup();
+    await owner.agent.patch(`/api/workspaces/${wsId}`).send({ archived: true });
+
+    const res = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ name: 'Something Else' });
+    expect(res.status).toBe(403);
+    expect(res.body.error).toMatch(/archived/);
+  });
+
+  test('a regular member cannot rename or archive', async () => {
+    const { member, wsId } = await setup();
+    const rename = await member.agent.patch(`/api/workspaces/${wsId}`).send({ name: 'Mine Now' });
+    const archive = await member.agent.patch(`/api/workspaces/${wsId}`).send({ archived: true });
+
+    expect(rename.status).toBe(403);
+    expect(archive.status).toBe(403);
+  });
+
+  test('an outsider gets 404', async () => {
+    const { wsId } = await setup();
+    const outsider = await loggedIn({ email: 'outsider@example.edu' });
+    const res = await outsider.agent.patch(`/api/workspaces/${wsId}`).send({ archived: true });
+    expect(res.status).toBe(404);
+  });
+
+  test('an admin can archive any workspace', async () => {
+    const { wsId } = await setup();
+    const admin = await loggedIn({ email: 'admin@example.edu', systemRole: 'admin' });
+    const res = await admin.agent.patch(`/api/workspaces/${wsId}`).send({ archived: true });
+
+    expect(res.status).toBe(200);
+    expect(res.body.workspace.role).toBeNull();
+  });
+
+  test('rejects a name that another workspace already uses', async () => {
+    const { owner, wsId } = await setup();
+    await owner.agent.post('/api/workspaces').send({ name: 'Math Department', type: 'department' });
+
+    const res = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ name: 'math department' });
+    expect(res.status).toBe(409);
+    expect(res.body.fields.name).toBeDefined();
+  });
+
+  test('reports bad fields', async () => {
+    const { owner, wsId } = await setup();
+    const res = await owner.agent
+      .patch(`/api/workspaces/${wsId}`)
+      .send({ name: '', description: 42, archived: 'yes' });
+
+    expect(res.status).toBe(400);
+    expect(Object.keys(res.body.fields).sort()).toEqual(['archived', 'description', 'name']);
+  });
+
+  test('an empty body or only unknown fields gives 400', async () => {
+    const { owner, wsId } = await setup();
+    const empty = await owner.agent.patch(`/api/workspaces/${wsId}`).send({});
+    const typeOnly = await owner.agent.patch(`/api/workspaces/${wsId}`).send({ type: 'department' });
+
+    expect(empty.status).toBe(400);
+    expect(typeOnly.status).toBe(400);
+  });
+});

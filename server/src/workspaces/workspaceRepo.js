@@ -184,6 +184,97 @@ async function removeMember(workspaceId, userId) {
   }
 }
 
+// Rename, edit the description, archive, or unarchive. changes only holds
+// the fields the caller sent, e.g. { name } or { archived: true }.
+//
+// Column names come from this fixed list, never from the request, so
+// building the SET clause from them is safe. The values still go in as
+// $1, $2... parameters like everywhere else.
+const EDITABLE = ['name', 'description', 'archived'];
+
+async function update(workspaceId, changes) {
+  const fields = EDITABLE.filter((col) => col in changes);
+  const sets = fields.map((col, i) => `${col} = $${i + 2}`);
+  const values = fields.map((col) => changes[col]);
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `UPDATE workspaces SET ${sets.join(', ')}
+        WHERE id = $1
+        RETURNING id, name, type, description, archived, created_by, created_at`,
+      [workspaceId, ...values],
+    );
+
+    // The chat channel was created with the workspace name as its title,
+    // so keep the two in sync.
+    if ('name' in changes) {
+      await client.query(
+        `UPDATE conversations SET title = $2 WHERE type = 'workspace' AND workspace_id = $1`,
+        [workspaceId, changes.name],
+      );
+    }
+
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
+// Promote a member to owner or step an owner down to member.
+// Returns 'not_member', 'last_owner', or the updated member row.
+//
+// Same FOR UPDATE lock as removeMember, and for the same reason: two
+// owners demoting each other at once must not leave zero owners (FR-WS-06).
+async function setMemberRole(workspaceId, userId, role) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      'SELECT user_id, role FROM workspace_members WHERE workspace_id = $1 FOR UPDATE',
+      [workspaceId],
+    );
+    const target = rows.find((r) => r.user_id === userId);
+    if (!target) {
+      await client.query('ROLLBACK');
+      return 'not_member';
+    }
+
+    const owners = rows.filter((r) => r.role === 'owner').length;
+    if (target.role === 'owner' && role === 'member' && owners === 1) {
+      await client.query('ROLLBACK');
+      return 'last_owner';
+    }
+
+    await client.query(
+      'UPDATE workspace_members SET role = $3 WHERE workspace_id = $1 AND user_id = $2',
+      [workspaceId, userId, role],
+    );
+    const { rows: member } = await client.query(
+      `SELECT ${MEMBER_COLUMNS}
+         FROM workspace_members m
+         JOIN users u ON u.id = m.user_id
+        WHERE m.workspace_id = $1 AND m.user_id = $2`,
+      [workspaceId, userId],
+    );
+
+    await client.query('COMMIT');
+    return member[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
+}
+
 module.exports = {
   create,
   listForUser,
@@ -192,4 +283,6 @@ module.exports = {
   listMembers,
   addMember,
   removeMember,
+  update,
+  setMemberRole,
 };

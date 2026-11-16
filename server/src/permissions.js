@@ -23,6 +23,19 @@ function canManageMembers(user, membership, workspace) {
   return canManageWorkspace(user, membership);
 }
 
+// Renaming or editing the description. Blocked while archived, since an
+// archived workspace is read-only (FR-WS-04).
+function canEditWorkspace(user, membership, workspace) {
+  if (workspace?.archived) return false;
+  return canManageWorkspace(user, membership);
+}
+
+// Archiving and unarchiving. Not blocked by the archived flag itself,
+// otherwise nobody could ever unarchive.
+function canArchiveWorkspace(user, membership) {
+  return canManageWorkspace(user, membership);
+}
+
 function canPostInWorkspace(user, membership, workspace) {
   if (workspace?.archived) return false;
   return Boolean(membership);
@@ -61,6 +74,8 @@ module.exports = {
   canViewWorkspace,
   canManageWorkspace,
   canManageMembers,
+  canEditWorkspace,
+  canArchiveWorkspace,
   canPostInWorkspace,
   canEditTask,
   canDeleteTask,

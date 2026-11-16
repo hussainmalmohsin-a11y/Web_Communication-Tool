@@ -45,6 +45,29 @@ describe('member management', () => {
   });
 });
 
+describe('editing and archiving a workspace', () => {
+  const active = { archived: false };
+  const archived = { archived: true };
+
+  test('owners and admins edit an active workspace, members cannot', () => {
+    expect(p.canEditWorkspace(alice, owner, active)).toBe(true);
+    expect(p.canEditWorkspace(admin, null, active)).toBe(true);
+    expect(p.canEditWorkspace(alice, member, active)).toBe(false);
+  });
+
+  test('nobody edits an archived workspace', () => {
+    expect(p.canEditWorkspace(alice, owner, archived)).toBe(false);
+    expect(p.canEditWorkspace(admin, null, archived)).toBe(false);
+  });
+
+  test('owners and admins can archive and unarchive, members cannot', () => {
+    expect(p.canArchiveWorkspace(alice, owner)).toBe(true);
+    expect(p.canArchiveWorkspace(admin, null)).toBe(true);
+    expect(p.canArchiveWorkspace(alice, member)).toBe(false);
+    expect(p.canArchiveWorkspace(alice, null)).toBe(false);
+  });
+});
+
 describe('task permissions', () => {
   const task = { created_by: alice.id, assignee_id: bob.id };
 
