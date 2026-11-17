@@ -9,6 +9,9 @@
   --accent-text: #ffffff;
   --danger: #b42318;
   --danger-text: #ffffff;
+  --accent-soft: #e4edf6; /* background of your own messages */
+  --warning-bg: #fff4d6;
+  --warning-text: #5c4300;
   --radius: 8px;
   --font: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
@@ -24,6 +27,9 @@
     --accent-text: #0f1a26;
     --danger: #f97066;
     --danger-text: #1f0a08;
+    --accent-soft: #23364a;
+    --warning-bg: #3d3010;
+    --warning-text: #f5dc9a;
   }
 }
 
@@ -366,6 +372,372 @@ textarea {
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+}
+
+/* Hidden on screen but still read by screen readers, e.g. "3 unread". */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* main navigation */
+.main-nav {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.nav-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.5rem 0.8rem;
+}
+
+.nav-item[aria-current='page'] {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.badge {
+  display: inline-block;
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.content.wide {
+  max-width: 1200px;
+}
+
+/* messages screen: list on the left, thread on the right */
+.messages-page {
+  display: grid;
+  /* minmax(0, ...) lets a column shrink below its content. Without it, a
+     long one-line preview makes the column (and the page) too wide. */
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 1rem;
+  height: calc(100vh - 7rem);
+}
+
+.convo-pane,
+.thread-pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0; /* lets the inner list scroll instead of growing the page */
+}
+
+.convo-pane-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+.convo-pane-head h2 {
+  margin: 0;
+}
+
+.convo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.convo-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.convo-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: left;
+  background: transparent;
+  color: var(--text);
+  font-weight: normal;
+  border-radius: 0;
+  padding: 0.75rem 1rem;
+}
+
+.convo-item.active {
+  background: var(--accent-soft);
+}
+
+.convo-top {
+  min-width: 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.convo-name,
+.convo-preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.convo-preview {
+  font-size: 0.85rem;
+}
+
+.thread-head {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.thread-head h3 {
+  margin: 0;
+}
+
+/* Only needed on phones, where the list and thread are separate screens. */
+.back-to-list {
+  display: none;
+}
+
+.pick-one {
+  margin: auto;
+}
+
+/* one conversation */
+.thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.chat-panel {
+  display: flex;
+  height: 65vh;
+  min-height: 360px;
+  margin-top: 1rem;
+}
+
+.thread-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1rem;
+}
+
+.older {
+  display: block;
+  margin: 0 auto 1rem;
+}
+
+.thread-empty {
+  text-align: center;
+}
+
+.message-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.message {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 75%;
+}
+
+.message.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.sender {
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.bubble {
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  white-space: pre-wrap; /* keep the line breaks people typed */
+  overflow-wrap: anywhere; /* long links can't push the layout sideways */
+}
+
+.message.mine .bubble {
+  background: var(--accent-soft);
+}
+
+.message.sending .bubble {
+  opacity: 0.6;
+}
+
+.message time,
+.message > .muted {
+  font-size: 0.75rem;
+}
+
+.send-failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+}
+
+.error-text {
+  color: var(--danger);
+}
+
+.typing {
+  min-height: 1.5rem; /* reserve the line so the composer doesn't jump */
+  margin: 0;
+  padding: 0 1rem;
+  font-size: 0.85rem;
+}
+
+.banner {
+  margin: 0 1rem 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  font-size: 0.9rem;
+}
+
+.thread > .error {
+  margin: 0 1rem 0.5rem;
+}
+
+.read-only {
+  margin: 0;
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.composer {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.composer textarea {
+  flex: 1;
+  margin: 0;
+  resize: none;
+}
+
+.composer-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.count {
+  font-size: 0.75rem;
+}
+
+/* new conversation form */
+.new-convo h3 {
+  margin-top: 0;
+}
+
+.chips {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.3rem 0.15rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.chip-remove {
+  background: transparent;
+  color: var(--muted);
+  padding: 0 0.35rem;
+  line-height: 1.4;
+}
+
+/* Section 3.2: below 768 px the main navigation moves to a bar at the
+   bottom, and the messages list and thread become separate screens. */
+@media (max-width: 767px) {
+  .main-nav {
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    justify-content: space-around;
+    padding: 0.4rem;
+    background: var(--surface);
+    border-top: 1px solid var(--border);
+  }
+
+  .nav-item {
+    flex: 1;
+    justify-content: center;
+  }
+
+  .shell {
+    padding-bottom: 4rem; /* room for the bottom bar */
+  }
+
+  .user-name {
+    display: none;
+  }
+
+  .messages-page {
+    grid-template-columns: minmax(0, 1fr);
+    height: calc(100vh - 11rem);
+  }
+
+  .messages-page.has-open .convo-pane,
+  .messages-page:not(.has-open) .thread-pane {
+    display: none;
+  }
+
+  .back-to-list {
+    display: inline;
+  }
+
+  .message {
+    max-width: 90%;
+  }
 }
 
 @media (max-width: 600px) {

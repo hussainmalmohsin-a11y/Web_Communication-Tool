@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api.js';
+import { useUserSearch } from '../hooks/useUserSearch.js';
 
 // Same order the server uses: owners first, then by name.
 function sortMembers(list) {
@@ -21,38 +22,7 @@ export default function MembersPanel({ workspace, members, setMembers, user, onR
 
   // search box for adding people
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState([]);
-  const [searching, setSearching] = useState(false);
-
-  // Wait until the user stops typing for 300 ms before searching, so we
-  // don't send a request on every key press.
-  useEffect(() => {
-    const text = query.trim();
-    if (!canManage || !text) {
-      setResults([]);
-      return undefined;
-    }
-
-    let stale = false; // set when a newer search starts, so old answers are ignored
-    setSearching(true);
-    const timer = setTimeout(() => {
-      api(`/users?q=${encodeURIComponent(text)}`)
-        .then((data) => {
-          if (!stale) setResults(data.users);
-        })
-        .catch((err) => {
-          if (!stale) setError(err.message);
-        })
-        .finally(() => {
-          if (!stale) setSearching(false);
-        });
-    }, 300);
-
-    return () => {
-      stale = true;
-      clearTimeout(timer);
-    };
-  }, [query, canManage]);
+  const { results, searching, error: searchError } = useUserSearch(query, canManage);
 
   const memberIds = new Set(members.map((m) => m.id));
   const addable = results.filter((u) => !memberIds.has(u.id));
@@ -96,9 +66,9 @@ export default function MembersPanel({ workspace, members, setMembers, user, onR
         </h3>
       </div>
 
-      {error && (
+      {(error || searchError) && (
         <p className="error" role="alert">
-          {error}
+          {error || searchError}
         </p>
       )}
 

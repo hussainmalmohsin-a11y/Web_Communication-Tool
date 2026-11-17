@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import MembersPanel from '../components/MembersPanel.jsx';
+import ChatPanel from '../components/ChatPanel.jsx';
 
 // Section 4.7 of the design doc: the workspace screen has four tabs.
-// Members is built now. The other three fill in as those features land.
+// Chat and Members are built. Board and Files fill in as those features land.
 const TABS = [
   { id: 'chat', label: 'Chat' },
   { id: 'board', label: 'Board' },
@@ -12,16 +13,15 @@ const TABS = [
 ];
 
 const COMING_SOON = {
-  chat: 'The workspace chat is not built yet.',
   board: 'The task board is not built yet.',
   files: 'File sharing is not built yet.',
 };
 
-export default function WorkspacePage({ workspaceId, user, onBack }) {
+export default function WorkspacePage({ workspaceId, user, convos, onBack }) {
   const [workspace, setWorkspace] = useState(null);
   const [members, setMembers] = useState([]);
   const [loadError, setLoadError] = useState('');
-  const [tab, setTab] = useState('members');
+  const [tab, setTab] = useState('chat');
 
   useEffect(() => {
     api(`/workspaces/${workspaceId}`)
@@ -83,7 +83,8 @@ export default function WorkspacePage({ workspaceId, user, onBack }) {
       </div>
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-        {tab === 'members' ? (
+        {tab === 'chat' && <ChatPanel workspace={workspace} members={members} user={user} convos={convos} />}
+        {tab === 'members' && (
           <MembersPanel
             workspace={workspace}
             members={members}
@@ -91,9 +92,8 @@ export default function WorkspacePage({ workspaceId, user, onBack }) {
             user={user}
             onRemoved={handleRemoved}
           />
-        ) : (
-          <p className="muted">{COMING_SOON[tab]}</p>
         )}
+        {COMING_SOON[tab] && <p className="muted">{COMING_SOON[tab]}</p>}
       </div>
     </section>
   );
