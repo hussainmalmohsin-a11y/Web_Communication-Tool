@@ -649,8 +649,64 @@ textarea {
 
 .composer textarea {
   flex: 1;
+  min-width: 0;
   margin: 0;
   resize: none;
+}
+
+/* The chips of files waiting to be sent take their own row above the text box. */
+.composer {
+  flex-wrap: wrap;
+}
+
+.composer-files {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.chip-error {
+  border-color: var(--danger);
+}
+
+.attach {
+  display: flex;
+  align-items: flex-start;
+}
+
+.attach-button {
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attach:focus-within .attach-button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Files on a message, shown under the text. */
+.msg-files {
+  list-style: none;
+  margin: 0.25rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  font-size: 0.85rem;
+}
+
+.message.mine .msg-files {
+  align-items: flex-end;
+}
+
+.msg-files a {
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .composer-side {

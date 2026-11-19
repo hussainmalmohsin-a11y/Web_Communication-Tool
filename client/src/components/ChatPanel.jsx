@@ -24,6 +24,7 @@ export default function ChatPanel({ workspace, members, user, convos }) {
       <Thread
         key={channelId}
         conversationId={channelId}
+        workspaceId={workspace.id}
         user={user}
         readOnly={workspace.archived}
         readOnlyText="This workspace is archived, so its chat is read-only."

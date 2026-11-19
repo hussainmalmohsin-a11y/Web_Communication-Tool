@@ -55,6 +55,8 @@ export default function MessagesPage({ user, convos }) {
             {conversations.map((c) => {
               let preview = 'No messages yet';
               if (c.last_message_at) preview = c.last_message_body ?? 'Message removed';
+              // A message with only files has empty text.
+              if (preview === '') preview = 'Sent a file';
               return (
                 <li key={c.id}>
                   <button
@@ -99,6 +101,7 @@ export default function MessagesPage({ user, convos }) {
             <Thread
               key={open.id}
               conversationId={open.id}
+              workspaceId={open.type === 'workspace' ? open.workspace_id : undefined}
               user={user}
               readOnly={open.workspace_archived}
               readOnlyText="This workspace is archived, so its chat is read-only."

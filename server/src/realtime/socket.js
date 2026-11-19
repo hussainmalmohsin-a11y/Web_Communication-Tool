@@ -56,7 +56,7 @@ function attachSocket(httpServer, sessionMiddleware) {
     // Their personal room, plus every conversation and workspace room they're in.
     socket.join([`user:${userId}`, ...socket.data.rooms]);
 
-    // message:send { conversationId, body } -> stores, then broadcasts message:new
+    // message:send { conversationId, body, attachmentIds? } -> stores, then broadcasts message:new
     socket.on('message:send', async (data, ack) => {
       const reply = replyTo(ack);
       try {
@@ -64,6 +64,7 @@ function attachSocket(httpServer, sessionMiddleware) {
           user,
           conversationId: parseId(data?.conversationId),
           body: data?.body,
+          attachmentIds: data?.attachmentIds,
           io,
         });
         reply(result);

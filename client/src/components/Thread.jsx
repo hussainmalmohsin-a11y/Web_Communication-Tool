@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useConnectionLost, useReconnect, useSocket, useSocketEvent } from '../socket.js';
+import { useChatAttachments } from '../hooks/useChatAttachments.js';
+import { ACCEPT, formatBytes } from '../files.js';
 
 // One conversation: history, live messages, and the box to write in.
 // Used by the Messages screen and by a workspace's Chat tab. Parents give
@@ -38,9 +40,32 @@ function typingText(ids, names) {
   return 'Several people are typing...';
 }
 
-export default function Thread({ conversationId, user, readOnly, readOnlyText, peopleById, onRead }) {
+// Download links for a message's files. Same membership check as the Files tab.
+function MessageFiles({ files }) {
+  if (!files?.length) return null;
+  return (
+    <ul className="msg-files">
+      {files.map((f) => (
+        <li key={f.id ?? f.filename}>
+          {f.id ? (
+            <a href={`/api/files/${f.id}`} download={f.filename}>
+              {f.filename}
+            </a>
+          ) : (
+            <span>{f.filename}</span>
+          )}{' '}
+          <span className="muted">{formatBytes(f.size_bytes)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+// workspaceId is set only for a workspace chat, the one kind that can carry files.
+export default function Thread({ conversationId, workspaceId, user, readOnly, readOnlyText, peopleById, onRead }) {
   const socket = useSocket();
   const connectionLost = useConnectionLost();
+  const files = useChatAttachments(workspaceId);
 
   const [messages, setMessages] = useState([]);
   const [hasMore, setHasMore] = useState(false);
@@ -174,21 +199,23 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
     }
   }
 
-  async function send(text) {
+  // attached: files already uploaded, as { id, filename, size_bytes }.
+  async function send(text, attached = []) {
     const tempId = `pending-${Date.now()}-${Math.random()}`;
-    setPending((current) => [...current, { tempId, body: text, status: 'sending' }]);
+    setPending((current) => [...current, { tempId, body: text, attached, status: 'sending' }]);
     stickToBottom.current = true;
 
+    const payload = { body: text, attachmentIds: attached.map((f) => f.id) };
     try {
       let result;
       if (socket) {
         // If the connection is down, Socket.IO holds this and sends it once
         // it reconnects, so the message just stays "Sending..." until then.
-        result = await socket.emitWithAck('message:send', { conversationId, body: text });
+        result = await socket.emitWithAck('message:send', { conversationId, ...payload });
         if (result.error) throw new Error(result.error);
       } else {
         // No socket yet (the first moment after login): use the REST fallback.
-        result = await api(`/conversations/${conversationId}/messages`, { method: 'POST', body: { body: text } });
+        result = await api(`/conversations/${conversationId}/messages`, { method: 'POST', body: payload });
       }
       setMessages((current) => mergeMessages(current, [result.message]));
       setPending((current) => current.filter((p) => p.tempId !== tempId));
@@ -199,12 +226,15 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
     }
   }
 
+  const canSend = (draft.trim() || files.ready.length > 0) && !files.busy;
+
   function handleSubmit(e) {
     e.preventDefault();
-    const text = draft.trim();
-    if (!text) return;
+    if (!canSend) return;
+    const attached = files.ready.map((f) => ({ id: f.id, filename: f.filename, size_bytes: f.size }));
     setDraft('');
-    send(text);
+    files.clear();
+    send(draft.trim(), attached);
   }
 
   // Enter sends, Shift+Enter adds a new line. isComposing skips Enter
@@ -215,7 +245,7 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
 
   function retry(item) {
     setPending((current) => current.filter((p) => p.tempId !== item.tempId));
-    send(item.body);
+    send(item.body, item.attached);
   }
 
   function discard(item) {
@@ -246,9 +276,13 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
             return (
               <li key={m.id} className={mine ? 'message mine' : 'message'}>
                 {showName && <span className="sender">{mine ? 'You' : m.sender_name}</span>}
-                <div className="bubble">
-                  {m.deleted_at ? <em className="muted">This message was removed.</em> : m.body}
-                </div>
+                {/* A message can be only files, so skip the empty text bubble. */}
+                {(m.body || m.deleted_at) && (
+                  <div className="bubble">
+                    {m.deleted_at ? <em className="muted">This message was removed.</em> : m.body}
+                  </div>
+                )}
+                <MessageFiles files={m.attachments} />
                 <time className="muted" dateTime={m.created_at}>
                   {formatTime(m.created_at)}
                 </time>
@@ -258,7 +292,8 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
 
           {pending.map((p) => (
             <li key={p.tempId} className={`message mine ${p.status}`}>
-              <div className="bubble">{p.body}</div>
+              {p.body && <div className="bubble">{p.body}</div>}
+              <MessageFiles files={p.attached} />
               {p.status === 'sending' ? (
                 <span className="muted">Sending...</span>
               ) : (
@@ -296,6 +331,47 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
         <p className="muted read-only">{readOnlyText}</p>
       ) : (
         <form className="composer" onSubmit={handleSubmit}>
+          {files.items.length > 0 && (
+            <ul className="chips composer-files" aria-label="Files to send">
+              {files.items.map((f) => (
+                <li key={f.key} className={f.status === 'error' ? 'chip chip-error' : 'chip'}>
+                  {f.filename}
+                  {f.status === 'uploading' && <span className="muted"> uploading...</span>}
+                  {f.status === 'error' && <span className="error-text"> {f.error}</span>}
+                  <button
+                    type="button"
+                    className="chip-remove"
+                    onClick={() => files.remove(f.key)}
+                    aria-label={`Remove ${f.filename}`}
+                  >
+                    x
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {/* Only workspace chats take files (FR-FIL-01). The label works as
+              the button and opens the file picker. */}
+          {workspaceId && (
+            <div className="attach">
+              <label htmlFor={`attach-${conversationId}`} className="attach-button" title="Attach files">
+                Attach
+              </label>
+              <input
+                id={`attach-${conversationId}`}
+                type="file"
+                multiple
+                accept={ACCEPT}
+                className="visually-hidden"
+                onChange={(e) => {
+                  files.add(e.target.files);
+                  e.target.value = ''; // so the same file can be picked again
+                }}
+              />
+            </div>
+          )}
+
           <label htmlFor={`composer-${conversationId}`} className="visually-hidden">
             Message
           </label>
@@ -310,7 +386,7 @@ export default function Thread({ conversationId, user, readOnly, readOnlyText, p
             title="Enter sends. Shift+Enter starts a new line."
           />
           <div className="composer-side">
-            <button type="submit" disabled={!draft.trim()}>
+            <button type="submit" disabled={!canSend}>
               Send
             </button>
             {draft.length > MAX_LENGTH - 200 && (

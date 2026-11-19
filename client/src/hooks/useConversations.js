@@ -74,7 +74,9 @@ export function useConversations(user) {
       if (!current) return list;
       const updated = {
         ...current,
-        last_message_body: message.body ? message.body.slice(0, 140) : null,
+        // null means deleted. '' is a real message that only has files,
+        // so check for null on purpose instead of "falsy".
+        last_message_body: message.body === null ? null : message.body.slice(0, 140),
         last_message_at: message.created_at,
         unread_count: current.unread_count + (countIt ? 1 : 0),
       };

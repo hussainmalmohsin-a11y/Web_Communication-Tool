@@ -148,25 +148,69 @@ async function createGroup(creatorId, memberIds, title) {
 
 // Deleted messages keep their row but lose their text (FR-MSG-07), so
 // the body is hidden here once, instead of in every caller.
+// attachments (FR-FIL-01) comes back as a JSON list built inside the query,
+// so one query returns each message with its files instead of one extra
+// query per message.
 const MESSAGE_COLUMNS = `
   m.id, m.conversation_id, m.sender_id, u.full_name AS sender_name,
   CASE WHEN m.deleted_at IS NULL THEN m.body END AS body,
-  m.created_at, m.edited_at, m.deleted_at`;
+  m.created_at, m.edited_at, m.deleted_at,
+  CASE WHEN m.deleted_at IS NULL THEN
+    COALESCE(
+      (SELECT json_agg(json_build_object('id', a.id, 'filename', a.filename,
+                                         'mime_type', a.mime_type, 'size_bytes', a.size_bytes)
+                       ORDER BY a.id)
+         FROM attachments a WHERE a.message_id = m.id),
+      '[]'::json)
+  ELSE '[]'::json END AS attachments`;
 
-async function insertMessage(conversationId, senderId, body) {
-  // A CTE (WITH ...) lets one statement insert the row and join the
-  // sender's name onto it, so the result matches what history returns.
-  const { rows } = await query(
-    `WITH m AS (
-       INSERT INTO messages (conversation_id, sender_id, body)
-       VALUES ($1, $2, $3)
-       RETURNING *
-     )
-     SELECT ${MESSAGE_COLUMNS}
-       FROM m JOIN users u ON u.id = m.sender_id`,
-    [conversationId, senderId, body],
-  );
-  return rows[0];
+// Stores a message and links any files to it, all or nothing.
+// Returns the message, or null if one of the files can't be attached.
+//
+// A file can be attached only if it is in this conversation's workspace,
+// the sender uploaded it, and it isn't already on a task or another
+// message. "message_id IS NULL" inside the UPDATE also stops two messages
+// from claiming the same file at the same moment: the second one finds
+// nothing left to update, and its whole insert is rolled back.
+async function insertMessage(conversationId, senderId, body, attachmentIds = []) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows: inserted } = await client.query(
+      'INSERT INTO messages (conversation_id, sender_id, body) VALUES ($1, $2, $3) RETURNING id',
+      [conversationId, senderId, body],
+    );
+    const messageId = inserted[0].id;
+
+    if (attachmentIds.length > 0) {
+      const { rowCount } = await client.query(
+        `UPDATE attachments SET message_id = $1
+          WHERE id = ANY($2::int[])
+            AND uploader_id = $3
+            AND message_id IS NULL
+            AND task_id IS NULL
+            AND workspace_id = (SELECT workspace_id FROM conversations WHERE id = $4)`,
+        [messageId, attachmentIds, senderId, conversationId],
+      );
+      if (rowCount !== attachmentIds.length) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+    }
+
+    const { rows } = await client.query(
+      `SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.id = $1`,
+      [messageId],
+    );
+    await client.query('COMMIT');
+    return rows[0];
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 // FR-MSG-04 and FR-MSG-09: one page of history, always newest first.

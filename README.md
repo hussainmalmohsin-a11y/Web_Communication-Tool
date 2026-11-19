@@ -121,7 +121,7 @@ All routes are under `/api` and need a login unless noted.
 | GET /conversations | My conversations with unread counts | Logged in |
 | POST /conversations | Start a direct or group conversation | Logged in |
 | GET /conversations/:id/messages?before= or ?after= | A page of 50 messages | Participant |
-| POST /conversations/:id/messages | Send a message (the socket is the usual way) | Participant |
+| POST /conversations/:id/messages | Send a message, with `attachmentIds` for files in a workspace chat (the socket is the usual way) | Participant |
 | GET /workspaces/:id/tasks | The task board | Member or admin |
 | POST /workspaces/:id/tasks | Add a task | Member |
 | PATCH /tasks/:id | Edit or move a task (send the `updatedAt` you last saw) | Creator, assignee, or owner |
@@ -172,7 +172,7 @@ Done so far:
 - Members: search the directory, add, remove, promote. New members join the workspace chat; removed members leave it and their tasks are unassigned
 - Messaging: direct, group (up to 25 people), and workspace chat, live delivery, typing, unread counts, history in pages of 50, catch up after a dropped connection
 - Task board: four columns, drag and drop plus a Move menu for touch, live updates, overdue marking, My Tasks on the dashboard, and a warning when someone else changed a task first
-- Files: upload, list, download, and delete, attach to tasks. Only PDF, DOCX, XLSX, PPTX, PNG, and JPG up to 10 MB, checked by extension and by the file's first bytes
+- Files: upload, list, download, and delete, attach to tasks and to workspace chat messages (up to 5 per message). Only PDF, DOCX, XLSX, PPTX, PNG, and JPG up to 10 MB, checked by extension and by the file's first bytes
 - Admin: create, edit, deactivate, and reactivate users, reset passwords, import users from CSV with a report of skipped rows. New and reset accounts get a temporary password that must be changed at first login
 - Profile: edit name and department, change password
 - Mobile layout below 768 px with a bottom navigation bar
@@ -180,4 +180,5 @@ Done so far:
 
 Next up:
 
-- Files attached to chat messages
+- A Directory screen for finding people and starting a conversation (section 4.7)
+- Load test with 50 simulated users (AC-10) and Postman collections

@@ -160,6 +160,27 @@ test('a message reaches the other person within 1 second, and outsiders hear not
   [anaSocket, benSocket, calSocket].forEach((s) => s.close());
 });
 
+test('a file sent over the socket arrives with the live message', async () => {
+  const { ana, ben } = await threeOnline();
+  const ws = await ana.agent.post('/api/workspaces').send({ name: 'Grants', type: 'committee' });
+  const { id: wsId, channel_id: channel } = ws.body.workspace;
+  await ana.agent.post(`/api/workspaces/${wsId}/members`).send({ userId: ben.user.id });
+  const pdf = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(50, 0x20)]);
+  const file = (await ana.agent.post(`/api/workspaces/${wsId}/files`).attach('file', pdf, 'budget.pdf')).body.file;
+
+  const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);
+  const benHears = nextEvent(benSocket, 'message:new');
+  const reply = await anaSocket.emitWithAck('message:send', {
+    conversationId: channel,
+    body: 'Budget draft',
+    attachmentIds: [file.id],
+  });
+
+  expect(reply.message.attachments[0].filename).toBe('budget.pdf');
+  expect((await benHears).attachments[0].id).toBe(file.id);
+  [anaSocket, benSocket].forEach((s) => s.close());
+});
+
 test('a brand new conversation reaches people who are already online', async () => {
   const { ana, ben } = await threeOnline();
   const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);

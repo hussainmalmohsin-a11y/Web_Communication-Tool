@@ -46,6 +46,7 @@ export default function FileList({ files, workspace, user, onDeleted, showTask =
               <p className="muted">
                 {formatBytes(f.size_bytes)} · {f.uploader_name} · {formatDate(f.created_at)}
                 {showTask && f.task_title ? ` · Task: ${f.task_title}` : ''}
+                {f.message_id ? ' · Shared in chat' : ''}
               </p>
             </div>
 

@@ -55,4 +55,6 @@ module.exports = {
     : process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads'),
   // FR-FIL-02
   maxFileBytes: 10 * 1024 * 1024,
+  // Files one chat message can carry. Not set by the SRS.
+  maxAttachmentsPerMessage: 5,
 };

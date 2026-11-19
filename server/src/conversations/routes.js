@@ -129,7 +129,7 @@ router.get('/:id/messages', async (req, res, next) => {
   }
 });
 
-// POST /api/conversations/:id/messages   body: { body }
+// POST /api/conversations/:id/messages   body: { body, attachmentIds? }
 // The fallback for when the socket isn't connected. Same rules as message:send.
 router.post('/:id/messages', async (req, res, next) => {
   try {
@@ -137,6 +137,7 @@ router.post('/:id/messages', async (req, res, next) => {
       user: req.user,
       conversationId: parseId(req.params.id),
       body: req.body?.body,
+      attachmentIds: req.body?.attachmentIds,
       io: req.app.get('io'),
     });
     if (result.error) {

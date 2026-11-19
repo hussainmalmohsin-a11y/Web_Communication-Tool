@@ -3,7 +3,7 @@ const { query } = require('../db/pool');
 // FR-FIL-05: name, size, uploader, and date, plus the task it's attached to.
 // storage_key stays on the server and is never sent to the browser.
 const FILE_COLUMNS = `
-  f.id, f.workspace_id, f.task_id, t.title AS task_title, f.filename, f.mime_type,
+  f.id, f.workspace_id, f.task_id, t.title AS task_title, f.message_id, f.filename, f.mime_type,
   f.size_bytes, f.uploader_id, u.full_name AS uploader_name, f.created_at`;
 
 const FILE_JOINS = `
