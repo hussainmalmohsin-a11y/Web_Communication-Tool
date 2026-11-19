@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Workspaces from '../components/Workspaces.jsx';
 import WorkspacePage from './WorkspacePage.jsx';
 import MessagesPage from './MessagesPage.jsx';
+import MyTasks from '../components/MyTasks.jsx';
 import { SocketContext, useSocketConnection } from '../socket.js';
 import { useConversations } from '../hooks/useConversations.js';
 
@@ -21,12 +22,12 @@ export default function HomePage({ user, onLogout }) {
 function Home({ user, onLogout }) {
   const convos = useConversations(user);
   const [view, setView] = useState('workspaces'); // 'workspaces' or 'messages'
-  // id of the workspace being viewed, or null for the workspace list
-  const [openWorkspaceId, setOpenWorkspaceId] = useState(null);
+  // The workspace being viewed and which tab to start on, or null for the list.
+  const [openWorkspace, setOpenWorkspace] = useState(null);
 
   function showWorkspaces() {
     setView('workspaces');
-    setOpenWorkspaceId(null);
+    setOpenWorkspace(null);
   }
 
   return (
@@ -70,23 +71,26 @@ function Home({ user, onLogout }) {
       <main className={view === 'messages' ? 'content wide' : 'content'}>
         {view === 'messages' && <MessagesPage user={user} convos={convos} />}
 
-        {view === 'workspaces' && openWorkspaceId && (
+        {view === 'workspaces' && openWorkspace && (
           <WorkspacePage
-            workspaceId={openWorkspaceId}
+            key={openWorkspace.id}
+            workspaceId={openWorkspace.id}
+            initialTab={openWorkspace.tab}
             user={user}
             convos={convos}
-            onBack={() => setOpenWorkspaceId(null)}
+            onBack={() => setOpenWorkspace(null)}
           />
         )}
 
-        {view === 'workspaces' && !openWorkspaceId && (
+        {view === 'workspaces' && !openWorkspace && (
           <>
             <h2>Welcome, {user.full_name.split(' ')[0]}</h2>
             <p className="muted">
               Signed in as {user.email}
               {user.system_role === 'admin' ? ' (admin)' : ''}.
             </p>
-            <Workspaces onOpen={setOpenWorkspaceId} />
+            <MyTasks onOpenWorkspace={(id) => setOpenWorkspace({ id, tab: 'board' })} />
+            <Workspaces onOpen={(id) => setOpenWorkspace({ id, tab: 'chat' })} />
           </>
         )}
       </main>

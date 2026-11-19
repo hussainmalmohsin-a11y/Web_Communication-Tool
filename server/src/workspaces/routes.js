@@ -1,14 +1,14 @@
 const express = require('express');
 const { requireAuth } = require('../middleware/requireAuth');
+const { loadWorkspace } = require('./loadWorkspace');
 const {
-  canViewWorkspace,
   canManageWorkspace,
   canManageMembers,
   canEditWorkspace,
   canArchiveWorkspace,
 } = require('../permissions');
 const { parseId } = require('../utils/parseId');
-const { joinRooms, leaveRooms } = require('../realtime/rooms');
+const { joinRooms, leaveRooms, emitToWorkspace } = require('../realtime/rooms');
 const workspaces = require('./workspaceRepo');
 const users = require('../users/userRepo');
 
@@ -72,22 +72,6 @@ function validateChanges(body) {
   return { errors: Object.keys(errors).length ? errors : null, changes };
 }
 
-// Loads the workspace and the caller's membership for any /:id route.
-// Returns null when the caller shouldn't know the workspace exists.
-// Outsiders get 404, not 403, so they can't find out which workspaces exist.
-async function loadWorkspace(req) {
-  const id = parseId(req.params.id);
-  if (!id) return null;
-
-  const workspace = await workspaces.findById(id);
-  if (!workspace) return null;
-
-  const membership = await workspaces.getMembership(id, req.user.id);
-  if (!canViewWorkspace(req.user, membership)) return null;
-
-  return { workspace, membership };
-}
-
 // Tells people about membership changes in real time (section 4.5).
 // The added or removed person hears it in their own room, and everyone
 // else hears it in the workspace room. io is missing in tests, so skip it.
@@ -95,13 +79,6 @@ function announce(req, event, workspaceId, userId, payload) {
   const io = req.app.get('io');
   if (!io) return;
   io.to(`user:${userId}`).to(`workspace:${workspaceId}`).emit(event, { workspaceId, ...payload });
-}
-
-// Workspace-wide changes go only to the workspace room.
-function announceToWorkspace(req, event, workspaceId, payload) {
-  const io = req.app.get('io');
-  if (!io) return;
-  io.to(`workspace:${workspaceId}`).emit(event, { workspaceId, ...payload });
 }
 
 // Picks the right 403 message when someone can't change the member list.
@@ -188,7 +165,7 @@ router.patch('/:id', async (req, res, next) => {
     }
 
     const updated = await workspaces.update(workspace.id, changes);
-    announceToWorkspace(req, 'workspace:updated', workspace.id, { workspace: updated });
+    emitToWorkspace(req.app.get('io'), workspace.id, 'workspace:updated', { workspace: updated });
     return res.json({ workspace: { ...updated, role: membership?.role || null } });
   } catch (err) {
     // the unique index on lower(name)

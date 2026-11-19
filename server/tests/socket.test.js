@@ -226,6 +226,22 @@ test('typing:start reaches the others but not the typist', async () => {
   [anaSocket, benSocket].forEach((s) => s.close());
 });
 
+test('a new task shows up live for other members (FR-TSK-05)', async () => {
+  const { ana, ben } = await threeOnline();
+  const ws = await ana.agent.post('/api/workspaces').send({ name: 'Assessment', type: 'committee' });
+  const wsId = ws.body.workspace.id;
+  await ana.agent.post(`/api/workspaces/${wsId}/members`).send({ userId: ben.user.id });
+
+  const benSocket = await online(ben);
+  const benHears = nextEvent(benSocket, 'task:created');
+  await ana.agent.post(`/api/workspaces/${wsId}/tasks`).send({ title: 'Rubric draft' });
+
+  const event = await benHears;
+  expect(event.workspaceId).toBe(wsId);
+  expect(event.task.title).toBe('Rubric draft');
+  benSocket.close();
+});
+
 test('workspace chat follows membership while people are online', async () => {
   const { ana, ben } = await threeOnline();
   const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);

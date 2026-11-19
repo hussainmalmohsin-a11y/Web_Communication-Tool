@@ -14,6 +14,8 @@ export async function api(path, { method = 'GET', body } = {}) {
     const err = new Error(data.error || `Request failed (${res.status})`);
     err.status = res.status;
     err.fields = data.fields || {};
+    // The rest of the body, e.g. the current task sent with a 409 conflict.
+    err.data = data;
     throw err;
   }
   return data;

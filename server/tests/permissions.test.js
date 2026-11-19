@@ -86,6 +86,17 @@ describe('task permissions', () => {
     expect(p.canDeleteTask(alice, task, member)).toBe(true);
   });
 
+  test('members create tasks, but not in an archived workspace', () => {
+    expect(p.canCreateTask(alice, member, { archived: false })).toBe(true);
+    expect(p.canCreateTask(alice, null, { archived: false })).toBe(false);
+    expect(p.canCreateTask(alice, owner, { archived: true })).toBe(false);
+  });
+
+  test('nobody edits or deletes tasks in an archived workspace', () => {
+    expect(p.canEditTask(alice, task, owner, { archived: true })).toBe(false);
+    expect(p.canDeleteTask(alice, task, owner, { archived: true })).toBe(false);
+  });
+
   test('someone removed from the workspace loses access', () => {
     expect(p.canEditTask(alice, task, null)).toBe(false);
     expect(p.canDeleteTask(alice, task, null)).toBe(false);

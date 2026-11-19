@@ -41,9 +41,16 @@ function canPostInWorkspace(user, membership, workspace) {
   return Boolean(membership);
 }
 
-// FR-TSK-08: creator, assignee, or a workspace owner
-function canEditTask(user, task, membership) {
-  if (!membership) return false;
+// FR-TSK-02: any member can add a task, unless the workspace is archived.
+function canCreateTask(user, membership, workspace) {
+  return canPostInWorkspace(user, membership, workspace);
+}
+
+// FR-TSK-08: creator, assignee, or a workspace owner.
+// workspace is optional so older callers keep working; when given, an
+// archived workspace blocks the change (FR-WS-04).
+function canEditTask(user, task, membership, workspace) {
+  if (!membership || workspace?.archived) return false;
   return (
     task.created_by === user.id ||
     task.assignee_id === user.id ||
@@ -52,8 +59,8 @@ function canEditTask(user, task, membership) {
 }
 
 // Deleting is narrower than editing: the assignee can't delete.
-function canDeleteTask(user, task, membership) {
-  if (!membership) return false;
+function canDeleteTask(user, task, membership, workspace) {
+  if (!membership || workspace?.archived) return false;
   return task.created_by === user.id || membership.role === 'owner';
 }
 
@@ -84,6 +91,7 @@ module.exports = {
   canEditWorkspace,
   canArchiveWorkspace,
   canPostInWorkspace,
+  canCreateTask,
   canEditTask,
   canDeleteTask,
   canDeleteFile,

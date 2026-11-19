@@ -169,6 +169,12 @@ async function removeMember(workspaceId, userId) {
       workspaceId,
       userId,
     ]);
+    // FR-TSK-03: only members can be assignees, so their tasks here go
+    // back to unassigned. The tasks themselves stay on the board.
+    await client.query(
+      'UPDATE tasks SET assignee_id = NULL, updated_at = now() WHERE workspace_id = $1 AND assignee_id = $2',
+      [workspaceId, userId],
+    );
     // Take them out of the workspace chat too. Their old messages stay.
     await client.query(
       `DELETE FROM conversation_members

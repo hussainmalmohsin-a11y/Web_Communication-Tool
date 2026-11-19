@@ -16,4 +16,10 @@ function leaveRooms(io, userIds, rooms) {
   io.in(userIds.map((id) => `user:${id}`)).socketsLeave(rooms);
 }
 
-module.exports = { joinRooms, leaveRooms };
+// Sends one event to everyone looking at a workspace (section 4.5).
+function emitToWorkspace(io, workspaceId, event, payload) {
+  if (!io) return;
+  io.to(`workspace:${workspaceId}`).emit(event, { workspaceId, ...payload });
+}
+
+module.exports = { joinRooms, leaveRooms, emitToWorkspace };
