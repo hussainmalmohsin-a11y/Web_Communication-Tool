@@ -176,8 +176,8 @@ Done so far:
 - Admin: create, edit, deactivate, and reactivate users, reset passwords, import users from CSV with a report of skipped rows. New and reset accounts get a temporary password that must be changed at first login
 - Profile: edit name and department, change password
 - Mobile layout below 768 px with a bottom navigation bar
+- Privacy Policy (`/privacy`) and Terms of Use (`/terms`), linked from the login screen and the footer. The wording is a draft until it is approved
 
 Next up:
 
 - Files attached to chat messages
-- Privacy Policy and Terms of Use pages

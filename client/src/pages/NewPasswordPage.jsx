@@ -1,4 +1,5 @@
 import ChangePasswordForm from '../components/ChangePasswordForm.jsx';
+import Footer from '../components/Footer.jsx';
 
 // FR-AUTH-08: someone who logged in with a temporary password lands here
 // and can't reach the rest of the app until they pick their own.
@@ -18,6 +19,7 @@ export default function NewPasswordPage({ user, onDone, onLogout }) {
           </button>
         </p>
       </div>
+      <Footer />
     </main>
   );
 }

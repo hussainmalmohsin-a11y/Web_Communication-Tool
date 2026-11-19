@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import Footer from '../components/Footer.jsx';
 
 const MIN_PASSWORD = 10;
 
@@ -116,6 +117,7 @@ export default function SignupPage({ onSignup, onShowLogin }) {
           </button>
         </p>
       </form>
+      <Footer />
     </main>
   );
 }

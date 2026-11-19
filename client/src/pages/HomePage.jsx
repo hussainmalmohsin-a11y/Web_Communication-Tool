@@ -5,6 +5,7 @@ import MessagesPage from './MessagesPage.jsx';
 import MyTasks from '../components/MyTasks.jsx';
 import AdminPage from './AdminPage.jsx';
 import ProfilePage from './ProfilePage.jsx';
+import Footer from '../components/Footer.jsx';
 import { SocketContext, useSocketConnection } from '../socket.js';
 import { useConversations } from '../hooks/useConversations.js';
 
@@ -117,6 +118,8 @@ function Home({ user, onUserChange, onLogout }) {
           </>
         )}
       </main>
+
+      <Footer />
     </div>
   );
 }

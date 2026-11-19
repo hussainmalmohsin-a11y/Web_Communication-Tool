@@ -1019,6 +1019,60 @@ textarea {
   padding: 0.5rem 0.75rem;
 }
 
+/* footer and legal pages (FR-LEG-01) */
+.site-footer {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 1.5rem 1rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.site-footer a,
+.back-link,
+.legal a {
+  color: var(--accent);
+}
+
+/* On the login and sign up screens the card and footer stack in the middle. */
+.login {
+  align-content: center;
+  gap: 0.5rem;
+}
+
+.login .site-footer {
+  padding: 0.5rem;
+}
+
+.brand-link {
+  color: var(--text);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.legal {
+  max-width: 720px;
+}
+
+.legal h1 {
+  margin: 0.75rem 0 0.25rem;
+}
+
+.legal h2 {
+  font-size: 1.15rem;
+  margin: 1.75rem 0 0.5rem;
+}
+
+.legal p,
+.legal li {
+  line-height: 1.65;
+}
+
+.legal ul {
+  padding-left: 1.25rem;
+}
+
 /* Section 3.2: below 768 px the main navigation moves to a bar at the
    bottom, and the messages list and thread become separate screens. */
 @media (max-width: 767px) {

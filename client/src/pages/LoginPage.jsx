@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
+import Footer from '../components/Footer.jsx';
 
 export default function LoginPage({ onLogin, onShowSignup }) {
   const [email, setEmail] = useState('');
@@ -64,6 +65,7 @@ export default function LoginPage({ onLogin, onShowSignup }) {
           </button>
         </p>
       </form>
+      <Footer />
     </main>
   );
 }
