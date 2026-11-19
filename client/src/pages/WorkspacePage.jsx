@@ -3,19 +3,15 @@ import { api } from '../api.js';
 import MembersPanel from '../components/MembersPanel.jsx';
 import ChatPanel from '../components/ChatPanel.jsx';
 import TaskBoard from '../components/TaskBoard.jsx';
+import FilesPanel from '../components/FilesPanel.jsx';
 
 // Section 4.7 of the design doc: the workspace screen has four tabs.
-// Chat, Board, and Members are built. Files fills in when that feature lands.
 const TABS = [
   { id: 'chat', label: 'Chat' },
   { id: 'board', label: 'Board' },
   { id: 'files', label: 'Files' },
   { id: 'members', label: 'Members' },
 ];
-
-const COMING_SOON = {
-  files: 'File sharing is not built yet.',
-};
 
 export default function WorkspacePage({ workspaceId, initialTab = 'chat', user, convos, onBack }) {
   const [workspace, setWorkspace] = useState(null);
@@ -94,7 +90,7 @@ export default function WorkspacePage({ workspaceId, initialTab = 'chat', user, 
             onRemoved={handleRemoved}
           />
         )}
-        {COMING_SOON[tab] && <p className="muted">{COMING_SOON[tab]}</p>}
+        {tab === 'files' && <FilesPanel workspace={workspace} user={user} />}
       </div>
     </section>
   );

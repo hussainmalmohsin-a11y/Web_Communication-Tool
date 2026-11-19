@@ -64,9 +64,15 @@ function canDeleteTask(user, task, membership, workspace) {
   return task.created_by === user.id || membership.role === 'owner';
 }
 
-// FR-FIL-04
-function canDeleteFile(user, file, membership) {
-  if (!membership) return false;
+// FR-FIL-03: only workspace members see and download its files. Admins
+// get no exception here, same as messages.
+function canUseFiles(user, membership) {
+  return Boolean(membership);
+}
+
+// FR-FIL-04: the uploader or a workspace owner. Not in an archived workspace.
+function canDeleteFile(user, file, membership, workspace) {
+  if (!membership || workspace?.archived) return false;
   return file.uploader_id === user.id || membership.role === 'owner';
 }
 
@@ -94,6 +100,7 @@ module.exports = {
   canCreateTask,
   canEditTask,
   canDeleteTask,
+  canUseFiles,
   canDeleteFile,
   canUseConversation,
   canSendMessage,

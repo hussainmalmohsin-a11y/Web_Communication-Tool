@@ -13,6 +13,7 @@ const userRoutes = require('./users/routes');
 const workspaceRoutes = require('./workspaces/routes');
 const conversationRoutes = require('./conversations/routes');
 const { boardRoutes, taskRoutes, meRoutes } = require('./tasks/routes');
+const { workspaceFileRoutes, fileRoutes } = require('./files/routes');
 const { notFound, errorHandler } = require('./middleware/errors');
 
 // Built separately so Socket.IO can reuse the exact same session middleware.
@@ -53,6 +54,8 @@ function createApp() {
   app.use('/api/workspaces/:id/tasks', boardRoutes);
   app.use('/api/tasks', taskRoutes);
   app.use('/api/me', meRoutes);
+  app.use('/api/workspaces/:id/files', workspaceFileRoutes);
+  app.use('/api/files', fileRoutes);
   app.use('/api', notFound);
 
   // In production one Render service serves both the API and the built React app.

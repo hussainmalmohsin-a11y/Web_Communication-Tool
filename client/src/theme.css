@@ -950,6 +950,75 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* files */
+.files-panel {
+  margin-top: 1rem;
+}
+
+.files-panel.compact {
+  margin-top: 0.5rem;
+}
+
+.file-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.file-upload .error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+/* The real file input is hidden; this label looks like a button and
+   opens the file picker when clicked. */
+.upload-button {
+  display: inline-block;
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-radius: var(--radius);
+  background: var(--accent);
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.upload-button.busy {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* Keyboard users focus the hidden input, so show the ring on its label. */
+.file-upload:focus-within .upload-button {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.file-info {
+  min-width: 0;
+}
+
+.file-name {
+  color: var(--accent);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.task-files {
+  border-top: 1px solid var(--border);
+  margin: 0.5rem 0 1rem;
+  padding-top: 0.75rem;
+}
+
+.task-files h4 {
+  margin: 0;
+}
+
+.task-files .person-row {
+  padding: 0.5rem 0.75rem;
+}
+
 /* Section 3.2: below 768 px the main navigation moves to a bar at the
    bottom, and the messages list and thread become separate screens. */
 @media (max-width: 767px) {

@@ -1,4 +1,6 @@
 require('dotenv').config();
+const os = require('os');
+const path = require('path');
 
 const env = process.env.NODE_ENV || 'development';
 const isTest = env === 'test';
@@ -44,4 +46,13 @@ module.exports = {
   maxMessageLength: 4000,
   // FR-MSG-04
   messagePageSize: 50,
+
+  // Where uploaded files are kept. On Render this points at the mounted
+  // persistent disk (the normal disk is wiped on every deploy). Tests use
+  // a temp folder so they never touch real uploads.
+  uploadDir: isTest
+    ? path.join(os.tmpdir(), 'facultyhub-test-uploads')
+    : process.env.UPLOAD_DIR || path.join(__dirname, '..', 'uploads'),
+  // FR-FIL-02
+  maxFileBytes: 10 * 1024 * 1024,
 };

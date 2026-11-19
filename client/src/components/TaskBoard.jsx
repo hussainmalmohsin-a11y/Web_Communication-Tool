@@ -205,6 +205,7 @@ export default function TaskBoard({ workspace, members, user }) {
           task={openTask}
           workspace={workspace}
           members={members}
+          user={user}
           rights={taskRights(openTask, workspace, user)}
           onSaved={upsert}
           onDeleted={(id) => setTasks((list) => list.filter((t) => t.id !== id))}

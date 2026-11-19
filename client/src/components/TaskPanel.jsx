@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 import { PRIORITIES, STATUSES } from '../tasks.js';
+import FilesPanel from './FilesPanel.jsx';
 
 // Section 4.7 "Task detail": a side panel with every field, plus edit and
 // delete. task is null when making a new one (UC-04).
@@ -16,7 +17,7 @@ function toForm(task) {
   };
 }
 
-export default function TaskPanel({ task, workspace, members, rights, onSaved, onDeleted, onClose }) {
+export default function TaskPanel({ task, workspace, members, user, rights, onSaved, onDeleted, onClose }) {
   const isNew = !task;
   const editable = isNew ? rights.canCreate : rights.canEdit;
 
@@ -222,6 +223,14 @@ export default function TaskPanel({ task, workspace, members, rights, onSaved, o
             <p className="error" role="alert">
               {error}
             </p>
+          )}
+
+          {/* FR-FIL-01: files attached to this task. Any member can attach. */}
+          {!isNew && (
+            <section className="task-files" aria-label="Attachments">
+              <h4>Attachments</h4>
+              <FilesPanel workspace={workspace} user={user} taskId={task.id} compact />
+            </section>
           )}
 
           {editable && (

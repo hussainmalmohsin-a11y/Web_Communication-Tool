@@ -104,6 +104,12 @@ describe('task permissions', () => {
 });
 
 describe('file and conversation permissions', () => {
+  test('only members use files, admins included; archived blocks deleting', () => {
+    expect(p.canUseFiles(alice, member)).toBe(true);
+    expect(p.canUseFiles(admin, null)).toBe(false);
+    expect(p.canDeleteFile(bob, { uploader_id: bob.id }, member, { archived: true })).toBe(false);
+  });
+
   test('uploader or owner can delete a file', () => {
     const file = { uploader_id: bob.id };
     expect(p.canDeleteFile(bob, file, member)).toBe(true);

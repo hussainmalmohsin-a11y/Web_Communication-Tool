@@ -22,19 +22,24 @@ Built for my ENGR 4900 practicum at Robert Morris University, supervised by Dr. 
 ```
 client/            React app
   src/
-    pages/         full screens (login, sign up, home, workspace)
-    components/    pieces used inside pages (workspace list, members tab)
+    pages/         full screens (login, home, workspace, messages, admin, profile)
+    components/    pieces used inside pages (chat thread, task board, file list...)
+    hooks/         shared React hooks (conversation list, directory search)
+    socket.js      the one shared Socket.IO connection
 server/
   src/
     app.js         Express setup (security headers, sessions, routes)
     index.js       starts the HTTP server and Socket.IO
     config.js      reads environment variables
     permissions.js who is allowed to do what
-    auth/          login, logout, session
+    auth/          login, logout, passwords
     db/            connection pool, migrations, seed data
-    realtime/      Socket.IO setup
-    users/         user queries and the directory search
+    realtime/      Socket.IO setup and rooms
+    users/         directory, admin user management, CSV import
     workspaces/    workspaces and their members
+    conversations/ direct, group, and workspace chat
+    tasks/         task board
+    files/         uploads, downloads, file type checks
   tests/
 ```
 
@@ -89,7 +94,7 @@ npm run lint
 
 The integration tests need the `facultyhub_test` database. They wipe it on every run, so don't point `TEST_DATABASE_URL` at anything you care about.
 
-## API so far
+## API
 
 All routes are under `/api` and need a login unless noted.
 
@@ -99,14 +104,37 @@ All routes are under `/api` and need a login unless noted.
 | POST /auth/login | Log in | Anyone |
 | POST /auth/logout | Log out | Logged in |
 | GET /auth/me | Current user | Logged in |
+| POST /auth/password | Change your own password | Logged in |
 | GET /users?q= | Search the directory by name or email | Logged in |
+| GET /users?all=1 | Every user, for the Admin screen | Admin |
+| POST /users | Create a user with a temporary password | Admin |
+| PATCH /users/:id | Edit or deactivate a user | Admin, or yourself for name and department |
+| POST /users/:id/reset-password | Give a user a new temporary password | Admin |
+| POST /users/import | Import users from CSV text | Admin |
 | GET /workspaces | My workspaces (admins see all) | Logged in |
 | POST /workspaces | Create a workspace | Logged in |
 | GET /workspaces/:id | Workspace details and members | Member or admin |
+| PATCH /workspaces/:id | Rename, edit description, archive, unarchive | Owner or admin |
 | POST /workspaces/:id/members | Add a member (`{ "userId": 5 }`) | Owner or admin |
+| PATCH /workspaces/:id/members/:userId | Make someone owner or member | Owner or admin |
 | DELETE /workspaces/:id/members/:userId | Remove a member | Owner or admin |
+| GET /conversations | My conversations with unread counts | Logged in |
+| POST /conversations | Start a direct or group conversation | Logged in |
+| GET /conversations/:id/messages?before= or ?after= | A page of 50 messages | Participant |
+| POST /conversations/:id/messages | Send a message (the socket is the usual way) | Participant |
+| GET /workspaces/:id/tasks | The task board | Member or admin |
+| POST /workspaces/:id/tasks | Add a task | Member |
+| PATCH /tasks/:id | Edit or move a task (send the `updatedAt` you last saw) | Creator, assignee, or owner |
+| DELETE /tasks/:id | Delete a task | Creator or owner |
+| GET /me/tasks | My tasks across workspaces | Logged in |
+| GET /workspaces/:id/files | Files in a workspace (`?taskId=` for one task) | Member |
+| POST /workspaces/:id/files | Upload a file (multipart field `file`, optional `taskId`) | Member |
+| GET /files/:id | Download a file | Member |
+| DELETE /files/:id | Delete a file | Uploader or owner |
 
 People outside a workspace get 404 instead of 403, so they can't tell which workspaces exist. Archived workspaces are read-only, and the last owner of a workspace can't be removed.
+
+Live events over Socket.IO: `message:send`, `typing:start`, and `conversation:read` from the client; `message:new`, `typing:start`, `task:created`, `task:updated`, `task:deleted`, `member:added`, `member:removed`, `member:updated`, and `workspace:updated` from the server.
 
 ## Deploying to Render
 
@@ -121,8 +149,12 @@ One web service plus one Render Postgres database.
   - `DATABASE_URL` (the Internal Database URL from the Render database)
   - `SESSION_SECRET` (a long random string)
   - `ALLOWED_EMAIL_DOMAINS` (optional, limits who can sign up)
+  - `UPLOAD_DIR=/var/data/uploads` (where uploaded files go, see below)
+- Disk: add a persistent disk to the web service with mount path `/var/data` (1 GB is plenty to start)
 
 `--include=dev` is there because Vite is a dev dependency and `npm ci` skips those when `NODE_ENV` is production. Migrations run on start so they always hit a reachable database. Ones that already ran are skipped.
+
+Uploaded files need the persistent disk because a Render service's normal disk is wiped on every deploy. A disk needs a paid instance type, and a service with a disk can't run more than one instance or deploy with zero downtime, which is fine at this size.
 
 In production Express serves the built React app, so the site and the API live on the same domain.
 
@@ -136,13 +168,16 @@ Done so far:
 - Socket.IO connection that shares the login session
 - Permission rules with unit tests
 - CI running lint, tests, and the client build on every push
-- Workspaces: create, list, and open one
-- Workspace page with Chat, Board, Files, and Members tabs (Members works, the rest are placeholders)
-- Members: view the list, search the directory and add people, remove people. New members also join the workspace chat channel
+- Workspaces: create, list, open, rename, archive, and hand over ownership
+- Members: search the directory, add, remove, promote. New members join the workspace chat; removed members leave it and their tasks are unassigned
+- Messaging: direct, group (up to 25 people), and workspace chat, live delivery, typing, unread counts, history in pages of 50, catch up after a dropped connection
+- Task board: four columns, drag and drop plus a Move menu for touch, live updates, overdue marking, My Tasks on the dashboard, and a warning when someone else changed a task first
+- Files: upload, list, download, and delete, attach to tasks. Only PDF, DOCX, XLSX, PPTX, PNG, and JPG up to 10 MB, checked by extension and by the file's first bytes
+- Admin: create, edit, deactivate, and reactivate users, reset passwords, import users from CSV with a report of skipped rows. New and reset accounts get a temporary password that must be changed at first login
+- Profile: edit name and department, change password
+- Mobile layout below 768 px with a bottom navigation bar
 
 Next up:
 
-- Messaging
-- Task board
-- File uploads
-- Admin screens and CSV user import
+- Files attached to chat messages
+- Privacy Policy and Terms of Use pages
