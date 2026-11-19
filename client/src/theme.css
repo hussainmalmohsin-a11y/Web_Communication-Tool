@@ -873,6 +873,83 @@ textarea {
   flex-shrink: 0;
 }
 
+/* admin and profile */
+.narrow {
+  max-width: 560px;
+}
+
+.wide-card {
+  max-width: 460px;
+}
+
+.wide-card .panel {
+  border: none;
+  padding: 0;
+}
+
+.full-width {
+  width: 100%;
+}
+
+.user-row > .panel {
+  width: 100%;
+  margin: 0;
+}
+
+.temp-password p {
+  margin: 0 0 0.5rem;
+}
+
+.temp-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.temp-row code {
+  font-size: 1.15rem;
+  letter-spacing: 0.05em;
+  padding: 0.2rem 0.5rem;
+  background: var(--surface);
+  border-radius: var(--radius);
+}
+
+.import-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.import-form input[type='file'] {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.import-report {
+  margin-top: 1rem;
+}
+
+.import-report .banner {
+  margin: 0 0 1rem;
+}
+
+.report-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.report-table th,
+.report-table td {
+  text-align: left;
+  padding: 0.4rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
 /* Section 3.2: below 768 px the main navigation moves to a bar at the
    bottom, and the messages list and thread become separate screens. */
 @media (max-width: 767px) {

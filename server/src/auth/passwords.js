@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const config = require('../config');
 
@@ -18,4 +19,21 @@ function validatePassword(password) {
 const hashPassword = (password) => bcrypt.hash(password, config.bcryptRounds);
 const checkPassword = (password, hash) => bcrypt.compare(password, hash);
 
-module.exports = { validatePassword, hashPassword, checkPassword };
+// FR-AUTH-08. Letters and digits that are hard to mix up when someone
+// reads the password aloud or copies it by hand (no 0/O, 1/l/I).
+const TEMP_ALPHABET = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const TEMP_LENGTH = 12; // about 70 bits of randomness
+
+function generateTempPassword() {
+  // crypto, not Math.random: Math.random is predictable and not meant for secrets.
+  // randomInt picks evenly, so no character is more likely than another.
+  let out = '';
+  for (let i = 0; i < TEMP_LENGTH; i += 1) {
+    out += TEMP_ALPHABET[crypto.randomInt(TEMP_ALPHABET.length)];
+  }
+  return out;
+}
+
+const hashTempPassword = (password) => bcrypt.hash(password, config.tempPasswordBcryptRounds);
+
+module.exports = { validatePassword, hashPassword, checkPassword, generateTempPassword, hashTempPassword };

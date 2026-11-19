@@ -3,6 +3,7 @@ import { api } from './api.js';
 import LoginPage from './pages/LoginPage.jsx';
 import SignupPage from './pages/SignupPage.jsx';
 import HomePage from './pages/HomePage.jsx';
+import NewPasswordPage from './pages/NewPasswordPage.jsx';
 
 export default function App() {
   // undefined = still checking, null = logged out
@@ -31,5 +32,9 @@ export default function App() {
     );
   }
 
-  return <HomePage user={user} onLogout={logout} />;
+  if (user.must_change_password) {
+    return <NewPasswordPage user={user} onDone={setUser} onLogout={logout} />;
+  }
+
+  return <HomePage user={user} onUserChange={setUser} onLogout={logout} />;
 }

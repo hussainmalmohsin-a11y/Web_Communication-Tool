@@ -22,4 +22,11 @@ function emitToWorkspace(io, workspaceId, event, payload) {
   io.to(`workspace:${workspaceId}`).emit(event, { workspaceId, ...payload });
 }
 
-module.exports = { joinRooms, leaveRooms, emitToWorkspace };
+// Closes every live connection a user has, e.g. when an admin deactivates
+// them. true also closes the underlying connection, not just the namespace.
+function disconnectUser(io, userId) {
+  if (!io) return;
+  io.in(`user:${userId}`).disconnectSockets(true);
+}
+
+module.exports = { joinRooms, leaveRooms, emitToWorkspace, disconnectUser };

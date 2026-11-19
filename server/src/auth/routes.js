@@ -1,10 +1,10 @@
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const passport = require('./passport');
-const { requireAuth } = require('../middleware/requireAuth');
+const { requireLogin } = require('../middleware/requireAuth');
 const users = require('../users/userRepo');
 const { validateSignup } = require('../users/validation');
-const { hashPassword } = require('./passwords');
+const { hashPassword, checkPassword, validatePassword } = require('./passwords');
 const config = require('../config');
 
 const router = express.Router();
@@ -87,7 +87,49 @@ router.post('/signup', signupLimiter, async (req, res, next) => {
   }
 });
 
-router.post('/logout', requireAuth, (req, res, next) => {
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: config.isTest ? 1000 : 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many attempts. Try again later.' },
+});
+
+// POST /api/auth/password   body: { currentPassword, newPassword }
+// FR-AUTH-07, and the required step after a temporary password (FR-AUTH-08).
+// Asking for the current password means someone who finds an unlocked
+// screen can't quietly take over the account.
+router.post('/password', requireLogin, passwordLimiter, async (req, res, next) => {
+  const { currentPassword, newPassword } = req.body || {};
+  const fields = {};
+  if (typeof currentPassword !== 'string' || !currentPassword) fields.currentPassword = 'Enter your current password.';
+  const newError = validatePassword(newPassword);
+  if (newError) fields.newPassword = newError;
+  else if (newPassword === currentPassword) fields.newPassword = 'Pick a password different from your current one.';
+  if (Object.keys(fields).length) {
+    return res.status(400).json({ error: 'Please fix the highlighted fields.', fields });
+  }
+
+  try {
+    const hash = await users.findPasswordHash(req.user.id);
+    if (!(await checkPassword(currentPassword, hash))) {
+      return res.status(400).json({
+        error: 'Please fix the highlighted fields.',
+        fields: { currentPassword: 'That is not your current password.' },
+      });
+    }
+
+    const user = await users.setPassword(req.user.id, await hashPassword(newPassword), false);
+    // Sign out every other device, in case the old password was known to
+    // someone else. This browser stays logged in.
+    await users.deleteSessions(req.user.id, req.sessionID);
+    return res.json({ user });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/logout', requireLogin, (req, res, next) => {
   req.logout((err) => {
     if (err) return next(err);
     req.session.destroy(() => {
@@ -97,7 +139,7 @@ router.post('/logout', requireAuth, (req, res, next) => {
   });
 });
 
-router.get('/me', requireAuth, (req, res) => {
+router.get('/me', requireLogin, (req, res) => {
   res.json({ user: req.user });
 });
 

@@ -242,6 +242,22 @@ test('a new task shows up live for other members (FR-TSK-05)', async () => {
   benSocket.close();
 });
 
+test('deactivating someone closes their live connection and they cannot reconnect', async () => {
+  const admin = await loginOnServer({ email: 'admin@example.edu', systemRole: 'admin' });
+  const sam = await loginOnServer({ email: 'sam@example.edu' });
+  const samSocket = await online(sam);
+
+  const dropped = nextEvent(samSocket, 'disconnect');
+  await admin.agent.patch(`/api/users/${sam.user.id}`).send({ status: 'deactivated' });
+  await dropped;
+
+  // The old cookie no longer opens a socket.
+  const retry = connectWith(sam.cookie);
+  const err = await new Promise((resolve) => retry.on('connect_error', resolve));
+  expect(err.message).toBe('unauthorized');
+  retry.close();
+});
+
 test('workspace chat follows membership while people are online', async () => {
   const { ana, ben } = await threeOnline();
   const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);

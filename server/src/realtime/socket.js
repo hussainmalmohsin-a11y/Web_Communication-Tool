@@ -3,6 +3,7 @@ const config = require('../config');
 const { canUseConversation } = require('../permissions');
 const { parseId } = require('../utils/parseId');
 const conversations = require('../conversations/conversationRepo');
+const users = require('../users/userRepo');
 const { sendMessage, NOT_FOUND } = require('../conversations/messageService');
 
 // Socket clients may or may not pass a callback (an "ack") with an event.
@@ -33,6 +34,12 @@ function attachSocket(httpServer, sessionMiddleware) {
   // belongs to. Rooms come from the database, never from the client (4.5).
   io.use(async (socket, next) => {
     try {
+      // Same rules as REST (requireAuth): a deactivated account, or one
+      // still on a temporary password, doesn't get a live connection.
+      const account = await users.findById(socket.data.userId);
+      if (!account || account.status !== 'active' || account.must_change_password) {
+        return next(new Error('unauthorized'));
+      }
       socket.data.rooms = await conversations.roomsForUser(socket.data.userId);
       return next();
     } catch (err) {

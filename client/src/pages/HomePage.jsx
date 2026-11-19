@@ -3,25 +3,28 @@ import Workspaces from '../components/Workspaces.jsx';
 import WorkspacePage from './WorkspacePage.jsx';
 import MessagesPage from './MessagesPage.jsx';
 import MyTasks from '../components/MyTasks.jsx';
+import AdminPage from './AdminPage.jsx';
+import ProfilePage from './ProfilePage.jsx';
 import { SocketContext, useSocketConnection } from '../socket.js';
 import { useConversations } from '../hooks/useConversations.js';
 
 // The logged-in part of the app. It opens the live connection and shares
 // it with everything inside, then closes it when you log out.
-export default function HomePage({ user, onLogout }) {
+export default function HomePage({ user, onUserChange, onLogout }) {
   const socket = useSocketConnection();
   return (
     <SocketContext value={socket}>
-      <Home user={user} onLogout={onLogout} />
+      <Home user={user} onUserChange={onUserChange} onLogout={onLogout} />
     </SocketContext>
   );
 }
 
 // Split out from HomePage because hooks that read the socket (like
 // useConversations) only see it from inside the provider above.
-function Home({ user, onLogout }) {
+function Home({ user, onUserChange, onLogout }) {
   const convos = useConversations(user);
-  const [view, setView] = useState('workspaces'); // 'workspaces' or 'messages'
+  const [view, setView] = useState('workspaces'); // 'workspaces', 'messages', 'admin', or 'profile'
+  const isAdmin = user.system_role === 'admin';
   // The workspace being viewed and which tab to start on, or null for the list.
   const [openWorkspace, setOpenWorkspace] = useState(null);
 
@@ -58,6 +61,24 @@ function Home({ user, onLogout }) {
               </span>
             )}
           </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className="nav-item"
+              aria-current={view === 'admin' ? 'page' : undefined}
+              onClick={() => setView('admin')}
+            >
+              Admin
+            </button>
+          )}
+          <button
+            type="button"
+            className="nav-item"
+            aria-current={view === 'profile' ? 'page' : undefined}
+            onClick={() => setView('profile')}
+          >
+            Profile
+          </button>
         </nav>
 
         <div className="topbar-right">
@@ -70,6 +91,8 @@ function Home({ user, onLogout }) {
 
       <main className={view === 'messages' ? 'content wide' : 'content'}>
         {view === 'messages' && <MessagesPage user={user} convos={convos} />}
+        {view === 'admin' && isAdmin && <AdminPage user={user} onUserChange={onUserChange} />}
+        {view === 'profile' && <ProfilePage user={user} onUserChange={onUserChange} />}
 
         {view === 'workspaces' && openWorkspace && (
           <WorkspacePage

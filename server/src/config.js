@@ -32,6 +32,11 @@ module.exports = {
   maxFailedLogins: 5,
   lockoutMs: 15 * 60 * 1000,
   bcryptRounds: isTest ? 4 : 12,
+  // Temporary passwords are long random strings, not something a person
+  // picked, so a slow hash adds nothing. A lower cost keeps a 200 row CSV
+  // import to a few seconds instead of nearly a minute. The person's own
+  // password replaces it at first login and gets the full cost above.
+  tempPasswordBcryptRounds: isTest ? 4 : 8,
 
   // FR-MSG-02. The SRS says 25 until the supervisor confirms a number.
   maxGroupSize: 25,
