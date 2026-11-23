@@ -76,8 +76,82 @@ async function seed() {
       );
     }
 
+    // Section 4.8: demo messages and tasks too. Each block only runs when
+    // there's nothing there yet, so running the seed twice adds nothing.
+    const jordan = owner;
+    const sam = ids['sam.patel@example.edu'];
+    const riley = ids['riley.chen@example.edu'];
+    const channel = conv[0].id;
+
+    const { rows: channelMessages } = await client.query(
+      'SELECT 1 FROM messages WHERE conversation_id = $1 LIMIT 1',
+      [channel],
+    );
+    if (channelMessages.length === 0) {
+      const chat = [
+        [jordan, 'Welcome to the committee space. Agendas and minutes will go here from now on.'],
+        [sam, 'Thanks. Should we move the catalog review to the second week of the month?'],
+        [riley, 'Works for me. I can draft the new course descriptions before then.'],
+        [jordan, "Great, I added tasks for both on the Board. Let's check in Thursday."],
+      ];
+      for (const [i, [sender, body]] of chat.entries()) {
+        await client.query(
+          `INSERT INTO messages (conversation_id, sender_id, body, created_at)
+           VALUES ($1, $2, $3, now() - ($4 || ' minutes')::interval)`,
+          [channel, sender, body, String((chat.length - i) * 20)],
+        );
+      }
+    }
+
+    const { rows: existingTasks } = await client.query('SELECT 1 FROM tasks WHERE workspace_id = $1 LIMIT 1', [
+      workspaceId,
+    ]);
+    if (existingTasks.length === 0) {
+      // Due dates relative to today, so the demo always has one overdue,
+      // one due soon, and one later.
+      const tasks = [
+        ['Collect fall syllabi', 'todo', 'medium', sam, -3],
+        ['Draft new course descriptions', 'in_progress', 'high', riley, 5],
+        ['Review catalog changes', 'in_review', 'medium', jordan, 10],
+        ['Book a room for the review meeting', 'done', 'low', null, null],
+      ];
+      for (const [title, status, priority, assignee, days] of tasks) {
+        await client.query(
+          `INSERT INTO tasks (workspace_id, title, status, priority, assignee_id, due_date, created_by)
+           VALUES ($1, $2, $3, $4, $5, CASE WHEN $6::int IS NULL THEN NULL ELSE current_date + $6::int END, $7)`,
+          [workspaceId, title, status, priority, assignee, days, jordan],
+        );
+      }
+    }
+
+    // One direct conversation, reusing it if the seed ran before.
+    const { rows: dm } = await client.query(
+      `SELECT c.id FROM conversations c
+        WHERE c.type = 'direct'
+          AND EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id = c.id AND user_id = $1)
+          AND EXISTS (SELECT 1 FROM conversation_members WHERE conversation_id = c.id AND user_id = $2)`,
+      [jordan, sam],
+    );
+    if (dm.length === 0) {
+      const { rows: made } = await client.query(
+        "INSERT INTO conversations (type, created_by) VALUES ('direct', $1) RETURNING id",
+        [jordan],
+      );
+      await client.query('INSERT INTO conversation_members (conversation_id, user_id) VALUES ($1, $2), ($1, $3)', [
+        made[0].id,
+        jordan,
+        sam,
+      ]);
+      await client.query(
+        `INSERT INTO messages (conversation_id, sender_id, body, created_at)
+         VALUES ($1, $2, 'Do you have 10 minutes tomorrow to go over the syllabus list?', now() - interval '2 hours'),
+                ($1, $3, 'Sure, how about 2pm?', now() - interval '1 hour')`,
+        [made[0].id, jordan, sam],
+      );
+    }
+
     await client.query('COMMIT');
-    console.log(`seeded ${DEMO_USERS.length} users and 1 workspace`);
+    console.log(`seeded ${DEMO_USERS.length} users, 1 workspace, demo tasks, and demo messages`);
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

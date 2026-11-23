@@ -94,6 +94,22 @@ npm run lint
 
 The integration tests need the `facultyhub_test` database. They wipe it on every run, so don't point `TEST_DATABASE_URL` at anything you care about.
 
+`npm test -- --coverage` also checks coverage. CI fails if lines or statements drop under 70% (NFR-MNT-01).
+
+### Load test (AC-10)
+
+With the server running and the seed loaded:
+
+```
+LOAD_URL=http://localhost:4000 LOAD_EMAIL=jordan.lee@example.edu LOAD_PASSWORD=your-seed-password npm run load-test -w server
+```
+
+It keeps 50 connections busy for 30 seconds on the main screens and passes if 97.5% of requests finish within 300 ms with no errors. On Windows PowerShell, set the three variables first with `$env:LOAD_URL = '...'` and so on, then run `npm run load-test -w server`. Never point it at a server real people are using.
+
+### Postman
+
+`docs/postman/faculty-platform.postman_collection.json` has a request for every endpoint. Import it, set the `password` variable, and run "Log in" first.
+
 ## API
 
 All routes are under `/api` and need a login unless noted.
@@ -122,6 +138,8 @@ All routes are under `/api` and need a login unless noted.
 | POST /conversations | Start a direct or group conversation | Logged in |
 | GET /conversations/:id/messages?before= or ?after= | A page of 50 messages | Participant |
 | POST /conversations/:id/messages | Send a message, with `attachmentIds` for files in a workspace chat (the socket is the usual way) | Participant |
+| PATCH /messages/:id | Edit your own message | Sender |
+| DELETE /messages/:id | Delete your own message (it shows as removed) | Sender |
 | GET /workspaces/:id/tasks | The task board | Member or admin |
 | POST /workspaces/:id/tasks | Add a task | Member |
 | PATCH /tasks/:id | Edit or move a task (send the `updatedAt` you last saw) | Creator, assignee, or owner |
@@ -134,7 +152,7 @@ All routes are under `/api` and need a login unless noted.
 
 People outside a workspace get 404 instead of 403, so they can't tell which workspaces exist. Archived workspaces are read-only, and the last owner of a workspace can't be removed.
 
-Live events over Socket.IO: `message:send`, `typing:start`, and `conversation:read` from the client; `message:new`, `typing:start`, `task:created`, `task:updated`, `task:deleted`, `member:added`, `member:removed`, `member:updated`, and `workspace:updated` from the server.
+Live events over Socket.IO: `message:send`, `typing:start`, and `conversation:read` from the client; `message:new`, `message:updated`, `typing:start`, `task:created`, `task:updated`, `task:deleted`, `member:added`, `member:removed`, `member:updated`, and `workspace:updated` from the server.
 
 ## Deploying to Render
 
@@ -168,9 +186,11 @@ Done so far:
 - Socket.IO connection that shares the login session
 - Permission rules with unit tests
 - CI running lint, tests, and the client build on every push
-- Workspaces: create, list, open, rename, archive, and hand over ownership
+- Workspaces: create, list, open, rename, archive, and hand over ownership, all from the workspace screen, with live updates when someone else changes them
 - Members: search the directory, add, remove, promote. New members join the workspace chat; removed members leave it and their tasks are unassigned
-- Messaging: direct, group (up to 25 people), and workspace chat, live delivery, typing, unread counts, history in pages of 50, catch up after a dropped connection
+- Messaging: direct, group (up to 25 people), and workspace chat, live delivery, typing, unread counts, history in pages of 50, catch up after a dropped connection, edit and delete your own messages
+- Dashboard with recent conversations and My Tasks, and a Directory to find people and message them
+- Seed data with demo messages and tasks, a load test script, and a Postman collection
 - Task board: four columns, drag and drop plus a Move menu for touch, live updates, overdue marking, My Tasks on the dashboard, and a warning when someone else changed a task first
 - Files: upload, list, download, and delete, attach to tasks and to workspace chat messages (up to 5 per message). Only PDF, DOCX, XLSX, PPTX, PNG, and JPG up to 10 MB, checked by extension and by the file's first bytes
 - Admin: create, edit, deactivate, and reactivate users, reset passwords, import users from CSV with a report of skipped rows. New and reset accounts get a temporary password that must be changed at first login
@@ -178,7 +198,7 @@ Done so far:
 - Mobile layout below 768 px with a bottom navigation bar
 - Privacy Policy (`/privacy`) and Terms of Use (`/terms`), linked from the login screen and the footer. The wording is a draft until it is approved
 
-Next up:
+Left to do:
 
-- A Directory screen for finding people and starting a conversation (section 4.7)
-- Load test with 50 simulated users (AC-10) and Postman collections
+- Run the load test against the Render deploy (before real people use it) and record the numbers in the test report
+- Final wording for the Privacy Policy and Terms of Use once approved

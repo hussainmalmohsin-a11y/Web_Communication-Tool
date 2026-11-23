@@ -1,0 +1,323 @@
+{
+  "info": {
+    "name": "Faculty Platform API",
+    "description": "Manual and documented checks of the REST API (SRS section 4.9). Run \"Log in\" first: Postman keeps the session cookie and sends it with every request after that. Create requests save the new id into a collection variable, so the requests below them work without copying ids by hand.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:4000" },
+    { "key": "email", "value": "jordan.lee@example.edu" },
+    { "key": "password", "value": "" },
+    { "key": "userId", "value": "" },
+    { "key": "otherUserId", "value": "" },
+    { "key": "workspaceId", "value": "" },
+    { "key": "conversationId", "value": "" },
+    { "key": "messageId", "value": "" },
+    { "key": "taskId", "value": "" },
+    { "key": "taskUpdatedAt", "value": "" },
+    { "key": "fileId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Log in",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('logged in', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('userId', pm.response.json().user.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": { "mode": "raw", "raw": "{ \"email\": \"{{email}}\", \"password\": \"{{password}}\" }" }
+          }
+        },
+        {
+          "name": "Who am I",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/auth/me" }
+        },
+        {
+          "name": "Change my password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/auth/password",
+            "body": { "mode": "raw", "raw": "{ \"currentPassword\": \"{{password}}\", \"newPassword\": \"pick-a-new-one-here\" }" }
+          }
+        },
+        {
+          "name": "Log out",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/auth/logout" }
+        }
+      ]
+    },
+    {
+      "name": "Users",
+      "item": [
+        {
+          "name": "Search the directory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const me = Number(pm.collectionVariables.get('userId'));",
+                  "const other = pm.response.json().users.find((u) => u.id !== me);",
+                  "if (other) pm.collectionVariables.set('otherUserId', other.id);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users?q=" }
+        },
+        {
+          "name": "Edit my profile",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/{{userId}}",
+            "body": { "mode": "raw", "raw": "{ \"department\": \"Engineering\" }" }
+          }
+        },
+        {
+          "name": "Admin: list everyone",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/users?all=1" }
+        },
+        {
+          "name": "Admin: create a user",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users",
+            "body": { "mode": "raw", "raw": "{ \"fullName\": \"Test Person\", \"email\": \"test.person@example.edu\", \"systemRole\": \"standard\" }" }
+          }
+        },
+        {
+          "name": "Admin: import users from CSV",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/users/import",
+            "body": { "mode": "raw", "raw": "{ \"csv\": \"name,email,department\\nKim Park,kim.park@example.edu,Math\\nBad Row,not-an-email,Math\" }" }
+          }
+        },
+        {
+          "name": "Admin: reset a password",
+          "request": { "method": "POST", "url": "{{baseUrl}}/api/users/{{otherUserId}}/reset-password" }
+        }
+      ]
+    },
+    {
+      "name": "Workspaces",
+      "item": [
+        {
+          "name": "My workspaces",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/workspaces" }
+        },
+        {
+          "name": "Create a workspace",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('created', () => pm.response.to.have.status(201));",
+                  "const ws = pm.response.json().workspace;",
+                  "pm.collectionVariables.set('workspaceId', ws.id);",
+                  "pm.collectionVariables.set('conversationId', ws.channel_id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/workspaces",
+            "body": { "mode": "raw", "raw": "{ \"name\": \"Postman Test {{$timestamp}}\", \"type\": \"committee\", \"description\": \"Made from Postman\" }" }
+          }
+        },
+        {
+          "name": "Open a workspace",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}" }
+        },
+        {
+          "name": "Rename a workspace",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}",
+            "body": { "mode": "raw", "raw": "{ \"name\": \"Postman Renamed {{$timestamp}}\" }" }
+          }
+        },
+        {
+          "name": "Add a member",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/members",
+            "body": { "mode": "raw", "raw": "{ \"userId\": {{otherUserId}} }" }
+          }
+        },
+        {
+          "name": "Make them an owner",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/members/{{otherUserId}}",
+            "body": { "mode": "raw", "raw": "{ \"role\": \"owner\" }" }
+          }
+        },
+        {
+          "name": "Remove a member",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/members/{{otherUserId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Messaging",
+      "item": [
+        {
+          "name": "My conversations",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/conversations" }
+        },
+        {
+          "name": "Start a direct conversation",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/conversations",
+            "body": { "mode": "raw", "raw": "{ \"type\": \"direct\", \"userId\": {{otherUserId}} }" }
+          }
+        },
+        {
+          "name": "Send a message (workspace chat)",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "exec": ["pm.collectionVariables.set('messageId', pm.response.json().message.id);"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages",
+            "body": { "mode": "raw", "raw": "{ \"body\": \"Hello from Postman\" }" }
+          }
+        },
+        {
+          "name": "History (newest 50)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/conversations/{{conversationId}}/messages" }
+        },
+        {
+          "name": "Edit my message",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/messages/{{messageId}}",
+            "body": { "mode": "raw", "raw": "{ \"body\": \"Hello from Postman (edited)\" }" }
+          }
+        },
+        {
+          "name": "Delete my message",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/messages/{{messageId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Tasks",
+      "item": [
+        {
+          "name": "Add a task",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "const t = pm.response.json().task;",
+                  "pm.collectionVariables.set('taskId', t.id);",
+                  "pm.collectionVariables.set('taskUpdatedAt', t.updated_at);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/tasks",
+            "body": { "mode": "raw", "raw": "{ \"title\": \"Postman task\", \"priority\": \"high\", \"dueDate\": \"2026-12-15\" }" }
+          }
+        },
+        {
+          "name": "The board",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/tasks" }
+        },
+        {
+          "name": "Move a task to In Progress",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "exec": ["pm.collectionVariables.set('taskUpdatedAt', pm.response.json().task.updated_at);"] }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/tasks/{{taskId}}",
+            "body": { "mode": "raw", "raw": "{ \"status\": \"in_progress\", \"updatedAt\": \"{{taskUpdatedAt}}\" }" }
+          }
+        },
+        {
+          "name": "My tasks",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/me/tasks" }
+        },
+        {
+          "name": "Delete a task",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/tasks/{{taskId}}" }
+        }
+      ]
+    },
+    {
+      "name": "Files",
+      "item": [
+        {
+          "name": "Upload a file",
+          "event": [
+            {
+              "listen": "test",
+              "script": { "exec": ["pm.collectionVariables.set('fileId', pm.response.json().file.id);"] }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/files",
+            "body": {
+              "mode": "formdata",
+              "formdata": [{ "key": "file", "type": "file", "src": "", "description": "Pick a PDF, DOCX, XLSX, PPTX, PNG, or JPG under 10 MB" }]
+            }
+          }
+        },
+        {
+          "name": "Files in the workspace",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/files" }
+        },
+        {
+          "name": "Download a file",
+          "request": { "method": "GET", "url": "{{baseUrl}}/api/files/{{fileId}}" }
+        },
+        {
+          "name": "Delete a file",
+          "request": { "method": "DELETE", "url": "{{baseUrl}}/api/files/{{fileId}}" }
+        }
+      ]
+    }
+  ]
+}
