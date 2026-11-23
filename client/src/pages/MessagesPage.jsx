@@ -5,9 +5,9 @@ import { conversationName } from '../hooks/useConversations.js';
 
 // Section 4.7: conversation list on the left, thread on the right.
 // Below 768 px they become two screens (the CSS hides one at a time).
-export default function MessagesPage({ user, convos }) {
+export default function MessagesPage({ user, convos, initialOpenId = null }) {
   const { conversations, error, setViewing, markRead, upsert } = convos;
-  const [openId, setOpenId] = useState(null);
+  const [openId, setOpenId] = useState(initialOpenId);
   const [creating, setCreating] = useState(false);
 
   const open = conversations.find((c) => c.id === openId) || null;

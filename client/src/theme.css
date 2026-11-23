@@ -688,6 +688,43 @@ textarea {
   outline-offset: 2px;
 }
 
+/* Time, "(edited)", and the Edit / Delete links under a message. */
+.msg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.msg-actions {
+  display: inline-flex;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.msg-actions button.link {
+  font-weight: 500;
+}
+
+.danger-text,
+button.link.danger-text {
+  color: var(--danger);
+}
+
+.edit-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+  width: min(32rem, 100%);
+}
+
+.edit-box textarea {
+  width: 100%;
+  margin: 0;
+}
+
 /* Files on a message, shown under the text. */
 .msg-files {
   list-style: none;
@@ -1006,6 +1043,22 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+/* workspace settings */
+.push-right {
+  margin-left: auto;
+}
+
+.settings-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.archive-row {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
 /* files */
 .files-panel {
   margin-top: 1rem;
@@ -1147,6 +1200,9 @@ textarea {
   .nav-item {
     flex: 1;
     justify-content: center;
+    /* Up to five items have to fit across a 375 px phone. */
+    padding: 0.5rem 0.2rem;
+    font-size: 0.8rem;
   }
 
   .shell {

@@ -10,7 +10,7 @@ function sortMembers(list) {
   });
 }
 
-export default function MembersPanel({ workspace, members, setMembers, user, onRemoved }) {
+export default function MembersPanel({ workspace, members, setMembers, user, onRemoved, onMyRoleChanged }) {
   // The server makes the real decision. This only decides which buttons to show.
   const canManage =
     !workspace.archived && (workspace.role === 'owner' || user.system_role === 'admin');
@@ -35,7 +35,28 @@ export default function MembersPanel({ workspace, members, setMembers, user, onR
         method: 'POST',
         body: { userId: person.id },
       });
-      setMembers((current) => sortMembers([...current, data.member]));
+      // The live member:added event may have added them already.
+      setMembers((current) =>
+        current.some((m) => m.id === data.member.id) ? current : sortMembers([...current, data.member]),
+      );
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  // Hand over or share ownership (FR-WS-06 keeps at least one owner).
+  async function changeRole(member, role) {
+    setError('');
+    setBusyId(member.id);
+    try {
+      const data = await api(`/workspaces/${workspace.id}/members/${member.id}`, {
+        method: 'PATCH',
+        body: { role },
+      });
+      setMembers((current) => sortMembers(current.map((m) => (m.id === member.id ? data.member : m))));
+      if (member.id === user.id) onMyRoleChanged?.(role);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -135,6 +156,17 @@ export default function MembersPanel({ workspace, members, setMembers, user, onR
 
               <div className="person-actions">
                 <span className="tag">{m.role}</span>
+
+                {canManage && confirmingId !== m.id && m.role === 'member' && (
+                  <button type="button" className="secondary" onClick={() => changeRole(m, 'owner')} disabled={busyId === m.id}>
+                    Make owner
+                  </button>
+                )}
+                {canManage && confirmingId !== m.id && m.role === 'owner' && !isLastOwner && (
+                  <button type="button" className="secondary" onClick={() => changeRole(m, 'member')} disabled={busyId === m.id}>
+                    {m.id === user.id ? 'Step down' : 'Make member'}
+                  </button>
+                )}
 
                 {canManage && !isLastOwner && confirmingId !== m.id && (
                   <button type="button" className="secondary" onClick={() => setConfirmingId(m.id)}>

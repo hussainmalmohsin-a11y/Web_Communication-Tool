@@ -6,6 +6,8 @@ import MyTasks from '../components/MyTasks.jsx';
 import AdminPage from './AdminPage.jsx';
 import ProfilePage from './ProfilePage.jsx';
 import Footer from '../components/Footer.jsx';
+import DirectoryPage from './DirectoryPage.jsx';
+import RecentConversations from '../components/RecentConversations.jsx';
 import { SocketContext, useSocketConnection } from '../socket.js';
 import { useConversations } from '../hooks/useConversations.js';
 
@@ -24,15 +26,30 @@ export default function HomePage({ user, onUserChange, onLogout }) {
 // useConversations) only see it from inside the provider above.
 function Home({ user, onUserChange, onLogout }) {
   const convos = useConversations(user);
-  const [view, setView] = useState('workspaces'); // 'workspaces', 'messages', 'admin', or 'profile'
+  const [view, setView] = useState('workspaces'); // 'workspaces', 'messages', 'directory', 'admin', or 'profile'
   const isAdmin = user.system_role === 'admin';
   // The workspace being viewed and which tab to start on, or null for the list.
   const [openWorkspace, setOpenWorkspace] = useState(null);
+  // Which conversation the Messages screen should open with, when we send someone there.
+  const [openConversationId, setOpenConversationId] = useState(null);
 
   function showWorkspaces() {
     setView('workspaces');
     setOpenWorkspace(null);
   }
+
+  function openConversation(conversation) {
+    if (conversation.id) convos.upsert(conversation);
+    setOpenConversationId(conversation.id);
+    setView('messages');
+  }
+
+  const navItem = (id, label, extra = null, onClick = () => setView(id)) => (
+    <button type="button" className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={onClick}>
+      {label}
+      {extra}
+    </button>
+  );
 
   return (
     <div className="shell">
@@ -40,46 +57,24 @@ function Home({ user, onUserChange, onLogout }) {
         <strong>Faculty Platform</strong>
 
         <nav className="main-nav" aria-label="Main">
-          <button
-            type="button"
-            className="nav-item"
-            aria-current={view === 'workspaces' ? 'page' : undefined}
-            onClick={showWorkspaces}
-          >
-            Workspaces
-          </button>
-          <button
-            type="button"
-            className="nav-item"
-            aria-current={view === 'messages' ? 'page' : undefined}
-            onClick={() => setView('messages')}
-          >
-            Messages
-            {convos.unreadTotal > 0 && (
+          {navItem('workspaces', 'Home', null, showWorkspaces)}
+          {navItem(
+            'messages',
+            'Messages',
+            convos.unreadTotal > 0 && (
               <span className="badge">
                 {convos.unreadTotal}
                 <span className="visually-hidden"> unread</span>
               </span>
-            )}
-          </button>
-          {isAdmin && (
-            <button
-              type="button"
-              className="nav-item"
-              aria-current={view === 'admin' ? 'page' : undefined}
-              onClick={() => setView('admin')}
-            >
-              Admin
-            </button>
+            ),
+            () => {
+              setOpenConversationId(null);
+              setView('messages');
+            },
           )}
-          <button
-            type="button"
-            className="nav-item"
-            aria-current={view === 'profile' ? 'page' : undefined}
-            onClick={() => setView('profile')}
-          >
-            Profile
-          </button>
+          {navItem('directory', 'Directory')}
+          {isAdmin && navItem('admin', 'Admin')}
+          {navItem('profile', 'Profile')}
         </nav>
 
         <div className="topbar-right">
@@ -91,7 +86,10 @@ function Home({ user, onUserChange, onLogout }) {
       </header>
 
       <main className={view === 'messages' ? 'content wide' : 'content'}>
-        {view === 'messages' && <MessagesPage user={user} convos={convos} />}
+        {view === 'messages' && (
+          <MessagesPage key={openConversationId || 'list'} user={user} convos={convos} initialOpenId={openConversationId} />
+        )}
+        {view === 'directory' && <DirectoryPage user={user} onMessage={openConversation} />}
         {view === 'admin' && isAdmin && <AdminPage user={user} onUserChange={onUserChange} />}
         {view === 'profile' && <ProfilePage user={user} onUserChange={onUserChange} />}
 
@@ -113,6 +111,7 @@ function Home({ user, onUserChange, onLogout }) {
               Signed in as {user.email}
               {user.system_role === 'admin' ? ' (admin)' : ''}.
             </p>
+            <RecentConversations user={user} convos={convos} onOpen={openConversation} />
             <MyTasks onOpenWorkspace={(id) => setOpenWorkspace({ id, tab: 'board' })} />
             <Workspaces onOpen={(id) => setOpenWorkspace({ id, tab: 'chat' })} />
           </>
