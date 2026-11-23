@@ -77,6 +77,9 @@ export default function Thread({ conversationId, workspaceId, user, readOnly, re
   const [pending, setPending] = useState([]);
   const [draft, setDraft] = useState('');
   const [typers, setTypers] = useState({}); // userId -> when we last heard they were typing
+  // FR-MSG-07: the message being edited (and its text), or waiting on "delete?"
+  const [editing, setEditing] = useState(null); // { id, text }
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
   const listRef = useRef(null);
   const stickToBottom = useRef(true); // follow new messages unless the user scrolled up
@@ -171,6 +174,34 @@ export default function Thread({ conversationId, workspaceId, user, readOnly, re
       setError(err.message);
     }
   });
+
+  // FR-MSG-07: someone edited or deleted a message here.
+  useSocketEvent('message:updated', (message) => {
+    if (message.conversation_id === conversationId) setMessages((current) => mergeMessages(current, [message]));
+  });
+
+  async function saveEdit() {
+    setError('');
+    try {
+      const data = await api(`/messages/${editing.id}`, { method: 'PATCH', body: { body: editing.text } });
+      setMessages((current) => mergeMessages(current, [data.message]));
+      setEditing(null);
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function deleteMessage(id) {
+    setError('');
+    try {
+      const data = await api(`/messages/${id}`, { method: 'DELETE' });
+      setMessages((current) => mergeMessages(current, [data.message]));
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setConfirmDeleteId(null);
+    }
+  }
 
   // FR-MSG-08
   useSocketEvent('typing:start', (event) => {
@@ -276,16 +307,85 @@ export default function Thread({ conversationId, workspaceId, user, readOnly, re
             return (
               <li key={m.id} className={mine ? 'message mine' : 'message'}>
                 {showName && <span className="sender">{mine ? 'You' : m.sender_name}</span>}
-                {/* A message can be only files, so skip the empty text bubble. */}
-                {(m.body || m.deleted_at) && (
-                  <div className="bubble">
-                    {m.deleted_at ? <em className="muted">This message was removed.</em> : m.body}
+                {editing?.id === m.id ? (
+                  <div className="edit-box">
+                    <label htmlFor={`edit-${m.id}`} className="visually-hidden">
+                      Edit message
+                    </label>
+                    <textarea
+                      id={`edit-${m.id}`}
+                      rows={2}
+                      maxLength={MAX_LENGTH}
+                      value={editing.text}
+                      onChange={(e) => setEditing({ ...editing, text: e.target.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Escape') setEditing(null);
+                        if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          saveEdit();
+                        }
+                      }}
+                      autoFocus
+                    />
+                    <span className="msg-actions">
+                      <button type="button" className="link" onClick={() => setEditing(null)}>
+                        Cancel
+                      </button>
+                      <button type="button" className="link" onClick={saveEdit}>
+                        Save
+                      </button>
+                    </span>
                   </div>
+                ) : (
+                  /* A message can be only files, so skip the empty text bubble. */
+                  (m.body || m.deleted_at) && (
+                    <div className="bubble">
+                      {m.deleted_at ? <em className="muted">This message was removed.</em> : m.body}
+                    </div>
+                  )
                 )}
                 <MessageFiles files={m.attachments} />
-                <time className="muted" dateTime={m.created_at}>
-                  {formatTime(m.created_at)}
-                </time>
+                <span className="msg-meta">
+                  <time className="muted" dateTime={m.created_at}>
+                    {formatTime(m.created_at)}
+                    {m.edited_at && !m.deleted_at ? ' (edited)' : ''}
+                  </time>
+                  {/* FR-MSG-07: your own messages, while the chat is open for changes */}
+                  {mine && !m.deleted_at && !readOnly && editing?.id !== m.id && (
+                    <span className="msg-actions">
+                      {confirmDeleteId === m.id ? (
+                        <>
+                          <span className="muted">Delete this message?</span>
+                          <button type="button" className="link" onClick={() => setConfirmDeleteId(null)}>
+                            No
+                          </button>
+                          <button type="button" className="link danger-text" onClick={() => deleteMessage(m.id)}>
+                            Yes, delete
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => setEditing({ id: m.id, text: m.body })}
+                            aria-label="Edit this message"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="link"
+                            onClick={() => setConfirmDeleteId(m.id)}
+                            aria-label="Delete this message"
+                          >
+                            Delete
+                          </button>
+                        </>
+                      )}
+                    </span>
+                  )}
+                </span>
               </li>
             );
           })}

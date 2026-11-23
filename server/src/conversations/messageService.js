@@ -1,5 +1,5 @@
 const config = require('../config');
-const { canUseConversation, canSendMessage } = require('../permissions');
+const { canUseConversation, canSendMessage, canChangeMessage } = require('../permissions');
 const { parseId } = require('../utils/parseId');
 const conversations = require('./conversationRepo');
 
@@ -66,4 +66,37 @@ async function sendMessage({ user, conversationId, body, attachmentIds, io }) {
   return { message };
 }
 
-module.exports = { sendMessage, NOT_FOUND };
+// FR-MSG-07: edit or delete your own message. action is 'edit' or 'delete'.
+// Everyone in the conversation gets message:updated with the new version.
+async function changeMessage({ user, messageId, action, body, io }) {
+  const message = messageId ? await conversations.findMessage(messageId) : null;
+  const found = message ? await conversations.findForUser(message.conversation_id, user.id) : null;
+  // Outsiders can't tell the message exists.
+  if (!found || !canUseConversation(user, found.participant)) return { status: 404, error: 'Message not found.' };
+
+  if (!canChangeMessage(user, message, found.participant, found.conversation)) {
+    return {
+      status: 403,
+      error: message.deleted_at
+        ? 'This message was already deleted.'
+        : found.conversation.workspace_archived
+          ? 'This workspace is archived, so its chat is read-only.'
+          : 'You can only change your own messages.',
+    };
+  }
+
+  let updated;
+  if (action === 'delete') {
+    updated = await conversations.deleteMessage(message.id);
+  } else {
+    // Same rules as sending: text can be empty only if the message has files.
+    const { text, error } = validateBody(body, message.has_files);
+    if (error) return { status: 400, error, fields: { body: error } };
+    updated = await conversations.editMessage(message.id, text);
+  }
+
+  if (io) io.to(`conversation:${message.conversation_id}`).emit('message:updated', updated);
+  return { message: updated };
+}
+
+module.exports = { sendMessage, changeMessage, NOT_FOUND };

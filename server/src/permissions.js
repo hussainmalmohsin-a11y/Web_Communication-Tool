@@ -89,6 +89,13 @@ function canSendMessage(user, participant, conversation) {
   return canUseConversation(user, participant);
 }
 
+// FR-MSG-07: only your own messages, only while you're still in the
+// conversation, and not once deleted or in an archived workspace chat.
+function canChangeMessage(user, message, participant, conversation) {
+  if (!canSendMessage(user, participant, conversation)) return false;
+  return message.sender_id === user.id && !message.deleted_at;
+}
+
 module.exports = {
   isAdmin,
   canViewWorkspace,
@@ -104,4 +111,5 @@ module.exports = {
   canDeleteFile,
   canUseConversation,
   canSendMessage,
+  canChangeMessage,
 };

@@ -122,6 +122,15 @@ describe('file and conversation permissions', () => {
     expect(p.canUseConversation(admin, null)).toBe(false);
   });
 
+  test('only the sender changes a message, and not after deleting it', () => {
+    const me = { user_id: alice.id };
+    const open = { workspace_archived: false };
+    expect(p.canChangeMessage(alice, { sender_id: alice.id }, me, open)).toBe(true);
+    expect(p.canChangeMessage(alice, { sender_id: bob.id }, me, open)).toBe(false);
+    expect(p.canChangeMessage(alice, { sender_id: alice.id, deleted_at: 'x' }, me, open)).toBe(false);
+    expect(p.canChangeMessage(alice, { sender_id: alice.id }, null, open)).toBe(false);
+  });
+
   test('participants send, except in an archived workspace chat', () => {
     const me = { user_id: alice.id };
     expect(p.canSendMessage(alice, me, { workspace_archived: false })).toBe(true);

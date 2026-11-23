@@ -181,6 +181,20 @@ test('a file sent over the socket arrives with the live message', async () => {
   [anaSocket, benSocket].forEach((s) => s.close());
 });
 
+test('an edit reaches the other person live as message:updated', async () => {
+  const { ana, ben } = await threeOnline();
+  const conv = await ana.agent.post('/api/conversations').send({ type: 'direct', userId: ben.user.id });
+  const id = conv.body.conversation.id;
+  const sent = await ana.agent.post(`/api/conversations/${id}/messages`).send({ body: 'typo heer' });
+
+  const benSocket = await online(ben);
+  const benHears = nextEvent(benSocket, 'message:updated');
+  await ana.agent.patch(`/api/messages/${sent.body.message.id}`).send({ body: 'typo here' });
+
+  expect((await benHears).body).toBe('typo here');
+  benSocket.close();
+});
+
 test('a brand new conversation reaches people who are already online', async () => {
   const { ana, ben } = await threeOnline();
   const [anaSocket, benSocket] = await Promise.all([online(ana), online(ben)]);

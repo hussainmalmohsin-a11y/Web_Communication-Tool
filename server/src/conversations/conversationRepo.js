@@ -256,6 +256,38 @@ async function listMessages(conversationId, { before = null, after = null, limit
   return { messages: page, hasMore };
 }
 
+// The bits of a message the edit and delete rules need.
+async function findMessage(id) {
+  const { rows } = await query(
+    `SELECT m.id, m.conversation_id, m.sender_id, m.deleted_at,
+            EXISTS (SELECT 1 FROM attachments a WHERE a.message_id = m.id) AS has_files
+       FROM messages m WHERE m.id = $1`,
+    [id],
+  );
+  return rows[0] || null;
+}
+
+async function readMessage(id) {
+  const { rows } = await query(
+    `SELECT ${MESSAGE_COLUMNS} FROM messages m JOIN users u ON u.id = m.sender_id WHERE m.id = $1`,
+    [id],
+  );
+  return rows[0];
+}
+
+// FR-MSG-07: edit keeps a mark that it changed.
+async function editMessage(id, body) {
+  await query('UPDATE messages SET body = $2, edited_at = now() WHERE id = $1', [id, body]);
+  return readMessage(id);
+}
+
+// FR-MSG-07: the row stays (so the conversation still makes sense) but the
+// text and files are hidden from everyone by MESSAGE_COLUMNS.
+async function deleteMessage(id) {
+  await query('UPDATE messages SET deleted_at = now() WHERE id = $1', [id]);
+  return readMessage(id);
+}
+
 // conversation:read. Everything up to now counts as read.
 async function markRead(conversationId, userId) {
   await query(
@@ -285,4 +317,7 @@ module.exports = {
   listMessages,
   markRead,
   roomsForUser,
+  findMessage,
+  editMessage,
+  deleteMessage,
 };

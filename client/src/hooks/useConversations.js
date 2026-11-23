@@ -85,6 +85,10 @@ export function useConversations(user) {
     });
   });
 
+  // An edit or delete can change the preview line. Fetching again is
+  // simpler than working out whether it was the latest message.
+  useSocketEvent('message:updated', () => reload());
+
   const unreadTotal = conversations.reduce((sum, c) => sum + c.unread_count, 0);
 
   return { conversations, error, unreadTotal, reload, markRead, setViewing, upsert };

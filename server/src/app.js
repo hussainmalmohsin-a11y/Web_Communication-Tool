@@ -12,6 +12,7 @@ const authRoutes = require('./auth/routes');
 const userRoutes = require('./users/routes');
 const workspaceRoutes = require('./workspaces/routes');
 const conversationRoutes = require('./conversations/routes');
+const messageRoutes = require('./conversations/messageRoutes');
 const { boardRoutes, taskRoutes, meRoutes } = require('./tasks/routes');
 const { workspaceFileRoutes, fileRoutes } = require('./files/routes');
 const { notFound, errorHandler } = require('./middleware/errors');
@@ -49,6 +50,7 @@ function createApp() {
   app.use('/api/users', userRoutes);
   app.use('/api/workspaces', workspaceRoutes);
   app.use('/api/conversations', conversationRoutes);
+  app.use('/api/messages', messageRoutes);
   // After /api/workspaces: that router has no /:id/tasks route, so those
   // requests fall through to here.
   app.use('/api/workspaces/:id/tasks', boardRoutes);
