@@ -8,6 +8,7 @@ import ProfilePage from './ProfilePage.jsx';
 import Footer from '../components/Footer.jsx';
 import DirectoryPage from './DirectoryPage.jsx';
 import RecentConversations from '../components/RecentConversations.jsx';
+import Icon from '../components/Icon.jsx';
 import { SocketContext, useSocketConnection } from '../socket.js';
 import { useConversations } from '../hooks/useConversations.js';
 
@@ -44,23 +45,33 @@ function Home({ user, onUserChange, onLogout }) {
     setView('messages');
   }
 
-  const navItem = (id, label, extra = null, onClick = () => setView(id)) => (
+  const navItem = (id, label, icon, extra = null, onClick = () => setView(id)) => (
     <button type="button" className="nav-item" aria-current={view === id ? 'page' : undefined} onClick={onClick}>
+      <Icon name={icon} />
       {label}
       {extra}
     </button>
   );
 
+  const firstName = user.full_name.split(' ')[0];
+
   return (
     <div className="shell">
-      <header className="topbar">
-        <strong>Faculty Platform</strong>
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="logo" aria-hidden="true">
+            FP
+          </span>
+          <strong>Faculty Platform</strong>
+        </div>
 
         <nav className="main-nav" aria-label="Main">
-          {navItem('workspaces', 'Home', null, showWorkspaces)}
+          <p className="nav-label">Workspace</p>
+          {navItem('workspaces', 'Home', 'home', null, showWorkspaces)}
           {navItem(
             'messages',
             'Messages',
+            'messages',
             convos.unreadTotal > 0 && (
               <span className="badge">
                 {convos.unreadTotal}
@@ -72,53 +83,82 @@ function Home({ user, onUserChange, onLogout }) {
               setView('messages');
             },
           )}
-          {navItem('directory', 'Directory')}
-          {isAdmin && navItem('admin', 'Admin')}
-          {navItem('profile', 'Profile')}
+          {navItem('directory', 'Directory', 'directory')}
+          {isAdmin && navItem('admin', 'Admin', 'admin')}
+          {navItem('profile', 'Profile', 'profile')}
         </nav>
 
-        <div className="topbar-right">
-          <span className="muted user-name">{user.full_name}</span>
-          <button className="secondary" onClick={onLogout}>
-            Log out
+        <div className="account">
+          <span className="avatar" aria-hidden="true">
+            {initials(user.full_name)}
+          </span>
+          <div className="account-text">
+            <span className="user-name">{user.full_name}</span>
+            <span className="account-email">{user.email}</span>
+          </div>
+          <button type="button" className="icon-button" onClick={onLogout} aria-label="Log out" title="Log out">
+            <Icon name="logout" size={18} />
           </button>
         </div>
-      </header>
+      </aside>
 
-      <main className={view === 'messages' ? 'content wide' : 'content'}>
-        {view === 'messages' && (
-          <MessagesPage key={openConversationId || 'list'} user={user} convos={convos} initialOpenId={openConversationId} />
-        )}
-        {view === 'directory' && <DirectoryPage user={user} onMessage={openConversation} />}
-        {view === 'admin' && isAdmin && <AdminPage user={user} onUserChange={onUserChange} />}
-        {view === 'profile' && <ProfilePage user={user} onUserChange={onUserChange} />}
+      <div className="main-col">
+        <main className={view === 'messages' ? 'content wide' : 'content'}>
+          {view === 'messages' && (
+            <MessagesPage key={openConversationId || 'list'} user={user} convos={convos} initialOpenId={openConversationId} />
+          )}
+          {view === 'directory' && <DirectoryPage user={user} onMessage={openConversation} />}
+          {view === 'admin' && isAdmin && <AdminPage user={user} onUserChange={onUserChange} />}
+          {view === 'profile' && <ProfilePage user={user} onUserChange={onUserChange} />}
 
-        {view === 'workspaces' && openWorkspace && (
-          <WorkspacePage
-            key={openWorkspace.id}
-            workspaceId={openWorkspace.id}
-            initialTab={openWorkspace.tab}
-            user={user}
-            convos={convos}
-            onBack={() => setOpenWorkspace(null)}
-          />
-        )}
+          {view === 'workspaces' && openWorkspace && (
+            <WorkspacePage
+              key={openWorkspace.id}
+              workspaceId={openWorkspace.id}
+              initialTab={openWorkspace.tab}
+              user={user}
+              convos={convos}
+              onBack={() => setOpenWorkspace(null)}
+            />
+          )}
 
-        {view === 'workspaces' && !openWorkspace && (
-          <>
-            <h2>Welcome, {user.full_name.split(' ')[0]}</h2>
-            <p className="muted">
-              Signed in as {user.email}
-              {user.system_role === 'admin' ? ' (admin)' : ''}.
-            </p>
-            <RecentConversations user={user} convos={convos} onOpen={openConversation} />
-            <MyTasks onOpenWorkspace={(id) => setOpenWorkspace({ id, tab: 'board' })} />
-            <Workspaces onOpen={(id) => setOpenWorkspace({ id, tab: 'chat' })} />
-          </>
-        )}
-      </main>
+          {view === 'workspaces' && !openWorkspace && (
+            <>
+              <h1 className="page-title">
+                {greeting()}, {firstName}
+              </h1>
+              <p className="muted page-subtitle">
+                Signed in as {user.email}
+                {user.system_role === 'admin' ? ' (admin)' : ''}.
+              </p>
+              <div className="dashboard">
+                <Workspaces onOpen={(id) => setOpenWorkspace({ id, tab: 'chat' })} />
+                <div className="dashboard-side">
+                  <MyTasks onOpenWorkspace={(id) => setOpenWorkspace({ id, tab: 'board' })} />
+                  <RecentConversations user={user} convos={convos} onOpen={openConversation} />
+                </div>
+              </div>
+            </>
+          )}
+        </main>
 
-      <Footer />
+        <Footer />
+      </div>
     </div>
   );
+}
+
+// "Jordan Rivera" -> "JR", shown in the round avatar in the sidebar.
+function initials(name) {
+  const parts = name.trim().split(/\s+/);
+  const first = parts[0]?.[0] ?? '';
+  const last = parts.length > 1 ? parts[parts.length - 1][0] : '';
+  return (first + last).toUpperCase();
+}
+
+function greeting() {
+  const hour = new Date().getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
 }

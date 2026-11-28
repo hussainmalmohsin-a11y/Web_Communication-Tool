@@ -112,18 +112,23 @@ export default function Workspaces({ onOpen }) {
             <li key={w.id}>
               {/* A real button, so it works with the keyboard and screen readers. */}
               <button type="button" className="ws-item" onClick={() => onOpen(w.id)}>
+                <div className="ws-card-top">
+                  <span className={`ws-mono tone-${w.name.charCodeAt(0) % 4}`} aria-hidden="true">
+                    {w.name.trim()[0]?.toUpperCase()}
+                  </span>
+                  <div className="ws-meta">
+                    <span className="tag">{w.type}</span>
+                    {w.role === 'owner' && <span className="tag">owner</span>}
+                    {w.archived && <span className="tag">archived</span>}
+                  </div>
+                </div>
                 <div>
                   <strong>{w.name}</strong>
                   {w.description && <p className="muted">{w.description}</p>}
                 </div>
-                <div className="ws-meta">
-                  <span className="tag">{w.type}</span>
-                  {w.role === 'owner' && <span className="tag">owner</span>}
-                  {w.archived && <span className="tag">archived</span>}
-                  <span className="muted">
-                    {w.member_count} {w.member_count === 1 ? 'member' : 'members'}
-                  </span>
-                </div>
+                <span className="muted ws-footer">
+                  {w.member_count} {w.member_count === 1 ? 'member' : 'members'}
+                </span>
               </button>
             </li>
           ))}

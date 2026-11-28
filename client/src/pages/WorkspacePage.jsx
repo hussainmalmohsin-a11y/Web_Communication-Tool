@@ -103,6 +103,9 @@ export default function WorkspacePage({ workspaceId, initialTab = 'chat', user, 
       )}
 
       <div className="ws-head">
+        <span className={`ws-mono tone-${workspace.name.charCodeAt(0) % 4}`} aria-hidden="true">
+          {workspace.name.trim()[0]?.toUpperCase()}
+        </span>
         <h2>{workspace.name}</h2>
         <span className="tag">{workspace.type}</span>
         {workspace.archived && <span className="tag">archived</span>}
