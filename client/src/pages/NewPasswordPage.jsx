@@ -7,7 +7,7 @@ import Footer from '../components/Footer.jsx';
 export default function NewPasswordPage({ user, onDone, onLogout }) {
   return (
     <main className="login">
-      <div className="card wide-card">
+      <div className="auth-card wide-card">
         <h1>Pick a new password</h1>
         <p className="muted">
           Welcome, {user.full_name.split(' ')[0]}. You signed in with a temporary password. Choose your own to continue.

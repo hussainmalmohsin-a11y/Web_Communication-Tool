@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import Footer from '../components/Footer.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 const MIN_PASSWORD = 10;
 
@@ -88,8 +88,8 @@ export default function SignupPage({ onSignup, onShowLogin }) {
   }
 
   return (
-    <main className="login">
-      <form className="card" onSubmit={handleSubmit} noValidate>
+    <AuthLayout>
+      <form className="auth-card" onSubmit={handleSubmit} noValidate>
         <h1>Create an account</h1>
         <p className="muted">It takes less than a minute.</p>
 
@@ -117,7 +117,6 @@ export default function SignupPage({ onSignup, onShowLogin }) {
           </button>
         </p>
       </form>
-      <Footer />
-    </main>
+    </AuthLayout>
   );
 }

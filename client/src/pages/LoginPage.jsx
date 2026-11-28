@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { api } from '../api.js';
-import Footer from '../components/Footer.jsx';
+import AuthLayout from '../components/AuthLayout.jsx';
 
 export default function LoginPage({ onLogin, onShowSignup }) {
   const [email, setEmail] = useState('');
@@ -23,10 +23,10 @@ export default function LoginPage({ onLogin, onShowSignup }) {
   }
 
   return (
-    <main className="login">
-      <form className="card" onSubmit={handleSubmit} noValidate>
-        <h1>Faculty Platform</h1>
-        <p className="muted">Sign in to your account</p>
+    <AuthLayout>
+      <form className="auth-card" onSubmit={handleSubmit} noValidate>
+        <h1>Welcome back</h1>
+        <p className="muted">Sign in to your faculty account.</p>
 
         <label htmlFor="email">Email</label>
         <input
@@ -58,6 +58,8 @@ export default function LoginPage({ onLogin, onShowSignup }) {
           {busy ? 'Signing in...' : 'Sign in'}
         </button>
 
+        <p className="muted note">Forgot your password? Ask an admin for a temporary one.</p>
+
         <p className="switch">
           New here?{' '}
           <button type="button" className="link" onClick={onShowSignup}>
@@ -65,7 +67,6 @@ export default function LoginPage({ onLogin, onShowSignup }) {
           </button>
         </p>
       </form>
-      <Footer />
-    </main>
+    </AuthLayout>
   );
 }
