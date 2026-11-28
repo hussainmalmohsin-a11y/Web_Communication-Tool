@@ -105,10 +105,33 @@ describe('GET /api/workspaces/:id', () => {
     const hidden = await b.agent.get(`/api/workspaces/${created.body.workspace.id}`);
     const missing = await b.agent.get('/api/workspaces/99999');
     const junk = await b.agent.get('/api/workspaces/abc');
+    const tooBig = await b.agent.get('/api/workspaces/99999999999999999999');
 
     expect(hidden.status).toBe(404);
     expect(missing.status).toBe(404);
     expect(junk.status).toBe(404);
+    expect(tooBig.status).toBe(404);
+  });
+});
+
+describe('request bodies that cannot be read', () => {
+  test('broken JSON gets a plain message, not the parser error', async () => {
+    const { agent } = await loggedIn();
+    const res = await agent
+      .post('/api/workspaces')
+      .set('Content-Type', 'application/json')
+      .send('{"name": ');
+
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('The request could not be read. Reload the page and try again.');
+  });
+
+  test('a body over the size limit gets a plain message', async () => {
+    const { agent } = await loggedIn();
+    const res = await agent.post('/api/workspaces').send({ ...committee, description: 'x'.repeat(200 * 1024) });
+
+    expect(res.status).toBe(413);
+    expect(res.body.error).toBe('That is too large to send.');
   });
 });
 
