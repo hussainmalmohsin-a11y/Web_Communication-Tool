@@ -194,6 +194,7 @@ Done so far:
 - Task board: four columns, drag and drop plus a Move menu for touch, live updates, overdue marking, My Tasks on the dashboard, and a warning when someone else changed a task first
 - Files: upload, list, download, and delete, attach to tasks and to workspace chat messages (up to 5 per message). Only PDF, DOCX, XLSX, PPTX, PNG, and JPG up to 10 MB, checked by extension and by the file's first bytes
 - Admin: create, edit, deactivate, and reactivate users, reset passwords, import users from CSV with a report of skipped rows. New and reset accounts get a temporary password that must be changed at first login
+- 
 - Profile: edit name and department, change password
 - Mobile layout below 768 px with a bottom navigation bar
 - Privacy Policy (`/privacy`) and Terms of Use (`/terms`), linked from the login screen and the footer. The wording is a draft until it is approved
