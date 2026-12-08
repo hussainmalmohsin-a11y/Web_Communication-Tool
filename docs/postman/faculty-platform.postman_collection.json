@@ -101,6 +101,7 @@
             "body": { "mode": "raw", "raw": "{ \"fullName\": \"Test Person\", \"email\": \"test.person@example.edu\", \"systemRole\": \"standard\" }" }
           }
         },
+        
         {
           "name": "Admin: import users from CSV",
           "request": {
@@ -112,6 +113,7 @@
         },
         {
           "name": "Admin: reset a password",
+          
           "request": { "method": "POST", "url": "{{baseUrl}}/api/users/{{otherUserId}}/reset-password" }
         }
       ]
@@ -132,6 +134,7 @@
                 "exec": [
                   "pm.test('created', () => pm.response.to.have.status(201));",
                   "const ws = pm.response.json().workspace;",
+                  
                   "pm.collectionVariables.set('workspaceId', ws.id);",
                   "pm.collectionVariables.set('conversationId', ws.channel_id);"
                 ]
@@ -299,9 +302,11 @@
           "request": {
             "method": "POST",
             "url": "{{baseUrl}}/api/workspaces/{{workspaceId}}/files",
+            
             "body": {
               "mode": "formdata",
               "formdata": [{ "key": "file", "type": "file", "src": "", "description": "Pick a PDF, DOCX, XLSX, PPTX, PNG, or JPG under 10 MB" }]
+              
             }
           }
         },
